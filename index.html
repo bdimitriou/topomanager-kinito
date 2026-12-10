@@ -218,10 +218,19 @@ function dbxSheet(){const s=$('#eds'),on=DBX.on,wait=localStorage.getItem('tmm_d
      <label>2. Επικόλλησε τον κωδικό εδώ</label><input id="xC" placeholder="κωδικός από το Dropbox" autocomplete="off" ${wait?'':'disabled'}>`}
    <div class="bt"><button class="no">Κλείσιμο</button>${on?'<button class="no" id="xOut" style="color:var(--red)">Αποσύνδεση</button>':''}<button class="ok" id="xOk">${on?'Αποθήκευση':'Σύνδεση'}</button></div>`;
   const saveDir=()=>{let d=$('#xD').value.trim().replace(/\\/g,'/').replace(/\/+$/,'');if(d&&!d.startsWith('/'))d='/'+d;if(d!==DBX.dir)localStorage.setItem('tmm_dbx_dir_user','1');localStorage.setItem('tmm_dbx_dir',d)};
-  if($('#xGo'))$('#xGo').onclick=async()=>{const v=b64u(crypto.getRandomValues(new Uint8Array(48)));localStorage.setItem('tmm_dbx_ver',v);
-    const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
-    window.open('https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:DBX.key,response_type:'code',code_challenge:ch,
-      code_challenge_method:'S256',token_access_type:'offline'}),'_blank');$('#xC').disabled=false;setTimeout(()=>$('#xC').focus(),400)};
+  /* Το Safari (iPhone) μπλοκάρει σιωπηλά το window.open που γίνεται μετά από await: ο κωδικός PKCE
+     ετοιμάζεται ΠΡΙΝ πατηθεί το κουμπί, και το κλικ ανοίγει αμέσως το Dropbox. Αν μπλοκαριστεί και πάλι,
+     ανοίγει στην ίδια καρτέλα (ο κωδικός μένει αποθηκευμένος· γυρνάς πίσω και τον επικολλάς). */
+  let pre=null;
+  if($('#xGo')){const v=b64u(crypto.getRandomValues(new Uint8Array(48)));
+    crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)).then(d=>{pre={v,ch:b64u(d)}}).catch(()=>{});
+    $('#xGo').onclick=()=>{if(!pre)return mtoast('Μια στιγμή… πάτα ξανά',2000);
+      saveDir();localStorage.setItem('tmm_dbx_ver',pre.v);
+      const url='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:DBX.key,response_type:'code',code_challenge:pre.ch,
+        code_challenge_method:'S256',token_access_type:'offline'});
+      let w=null;try{w=window.open(url,'_blank')}catch(e){}
+      if(!w){mtoast('Ανοίγει το Dropbox… μετά γύρνα πίσω εδώ και πάτα ☁',4000);setTimeout(()=>{location.href=url},600);return}
+      $('#xC').disabled=false;setTimeout(()=>$('#xC').focus(),400)}}
   if($('#xOut'))$('#xOut').onclick=()=>{['tmm_dbx_rt','tmm_dbx_at','tmm_dbx_ver'].forEach(k=>localStorage.removeItem(k));closeEd();mtoast('Αποσυνδέθηκε από το Dropbox',2500)};
   $('#xOk').onclick=async()=>{saveDir();
     if(DBX.on){closeEd();return loadData(true).catch(e=>mtoast(e.message,5000))}
