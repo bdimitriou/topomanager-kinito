@@ -747,7 +747,7 @@ else setTimeout(()=>{const w=document.createElement('div');w.style.cssText='back
   w.innerHTML='⚠ Αυτό το εικονίδιο δεν ανοίγει με κλειστό υπολογιστή.'+(h&&k?` <a id="goHttps" href="${h.replace(/\/$/,'')}/?k=${encodeURIComponent(k)}" style="display:block;margin-top:6px;padding:8px;border-radius:8px;background:#1a7f37;color:#fff;text-align:center;font-weight:600;text-decoration:none">🔒 Άνοιγμα της σωστής διεύθυνσης (https)</a><span style="display:block;margin-top:4px">Μετά: Κοινοποίηση → «Προσθήκη στην οθόνη Αφετηρίας» και σβήσε το παλιό εικονίδιο.</span>`:' Σβήσ\' το και βάλε νέο από τον σύνδεσμο https (Αρχείο → 📱 Προβολή από κινητό → email).');
   $('header').appendChild(w);$('#main').style.top=$('header').offsetHeight+'px'},2500);
 loadData().catch(e=>{dbxBtn();
-  $('#vList').innerHTML=HOSTED||DBX.key?`<div class="empty">${DBX.on?'Δεν βρέθηκαν ακόμη στοιχεία στο Dropbox.<br>Άνοιξε μία φορά το TopoManager στον υπολογιστή σου.'
+  $('#vList').innerHTML=HOSTED||DBX.key?`<div class="empty">${DBX.on?'Δεν διαβάστηκαν τα στοιχεία από το Dropbox.<br><small style="display:block;margin:8px 0;color:#8a1c1c">'+esc((e&&e.message)||String(e))+'</small>Φάκελος: <b>'+esc(DBX.dir||'/')+'</b> · αλλάζει από το ☁'
       :'Σύνδεσε το Dropbox σου για να δεις τις εργασίες σου<br>χωρίς ανοιχτό υπολογιστή.'}<br><br><button class="ib" style="background:var(--blue);padding:11px 16px" onclick="dbxSheet()">☁ Dropbox</button></div>`
     :'<div class="empty">Δεν συνδέθηκε με τον υπολογιστή.<br>Είναι ανοιχτό το TopoManager;</div>'});
 // αυτόματη ανανέωση όταν αλλάξει η βάση
