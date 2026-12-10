@@ -255,14 +255,14 @@ async function loadData(force){const my=++LSEQ;
   if(r&&r.status===401){location.reload();return}
   let fresh=r&&r.ok&&!r.headers.get('X-TM-Offline');
   let host='',ct=0;
-  let src='';
+  let src='',dbxErr='';
   if(fresh){ND=await r.json();ct=Date.now();keepCopy(ND)}
   else{const p=await fromPeers();                                   // ο υπολογιστής αυτός κλειστός: άλλος υπολογιστής σου;
     if(p){ND=p.d;host=p.h;ct=Date.now();fresh=true;keepCopy(ND)}
-    else if(DBX.on&&(ND=await dbxData(force).catch(e=>{mtoast('☁ '+e.message,5000);return null}))){   // κανένας ανοιχτός: το Dropbox
+    else if(DBX.on&&(ND=await dbxData(force).catch(e=>{dbxErr='Dropbox: '+(e.name==='AbortError'?'δεν απάντησε εγκαίρως':e.message);mtoast('☁ '+dbxErr,5000);return null}))){   // κανένας ανοιχτός: το Dropbox
       if(ND==='skip')return;ct=(+ND.at||0)*1000;src='dbx';keepCopy(Object.assign({},ND,{key:undefined}))}
     else if(r&&r.ok){ND=await r.json();ct=+r.headers.get('X-TM-At')||0}   // κανένας ανοιχτός: το αντίγραφο του κινητού
-    else{const c=await readCopy();if(!c)throw new Error('offline');ND=c.d;ct=c.t}}
+    else{const c=await readCopy();if(!c)throw new Error(dbxErr||'offline');ND=c.d;ct=c.t}}
   if(my!==LSEQ)return;                // στο μεταξύ ξεκίνησε νεότερη φόρτωση: αυτή είναι παλιά
   D=ND;HOST=host;CT=ct;SRC=src;
   if(fresh){if(D.dbx){if(D.dbx.key)localStorage.setItem('tmm_dbx_key',D.dbx.key);
