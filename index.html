@@ -368,7 +368,7 @@ function openJob(id){const j=D.jobs.find(x=>x.id===id);if(!j)return;const c=card
     <div class="box">${row('Πελάτης',esc(j.client))}${row('Τηλέφωνο',esc(phone))}${row('ΑΦΜ',esc(c.afm))}${row('Ημερομηνία',esc(dmy(j.date)))}
       ${row('Είδος',esc(j.type))}${row('Κατάσταση',esc(j.status))}${j.visit?row('Ραντεβού','📅 '+esc(vText(j.visit))):''}${dInfo(j)?row('Προθεσμία','⏰ '+esc(dmy(j.deadline))+' · '+esc(dText(dInfo(j).d))+(j.deadline_note?' · '+esc(j.deadline_note):'')):''}${row('Διεύθυνση',esc(j.address||c.address))}</div>
     <div class="sec">Ακίνητο</div>
-    <div class="box">${row('ΚΑΕΚ',esc(j.main_kaek))}${row('Δήμος',esc(j.ota))}${row('Νομός',esc(j.nomos))}
+    <div class="box">${row('ΚΑΕΚ',esc(j.main_kaek))}${row('Τοπική κοινότητα',esc(j.ota))}${row('Νομός',esc(j.nomos))}
       ${isPt(j)?row('Θέση','σημείο'):row('Εμβαδόν',fmt(j.area,2)+' m²')+row('Περίμετρος',j.perimeter?fmt(j.perimeter,2)+' m':'')}
       ${j.center?row('Χ, Υ (ΕΓΣΑ87)',fmt(j.center[0],2)+', '+fmt(j.center[1],2)):''}
       ${(j.kaek||[]).length>1?row('Όλα τα ΚΑΕΚ',j.kaek.map(k=>esc(k.kaek)+(k.pct!=null?` (${fmt(k.pct)}%)`:'')).join('<br>')):''}</div>
@@ -715,7 +715,7 @@ async function kaekShow(res){const a=res.f.attributes||{};const rings=cleanRings
     if(o.length&&KC&&KC.kaek===a.KAEK){KC.ota=[o[0].attributes.OTA_NAME,o[0].attributes.NOMOS_NAME].filter(Boolean).join(', ');kaekInfo()}}catch(e){}}
 function kaekInfo(){if(!KC)return;const n=KC.rings.reduce((s,r)=>s+r.pts.length,0),h=KC.rings.filter(r=>r.hole).length;
   $('#kT').textContent='▦ ΚΑΕΚ '+KC.kaek;
-  $('#kI').innerHTML=[['',KC.label],KC.ota&&['Δήμος',KC.ota],['Εμβαδόν',f2(KC.area)+' m²'],
+  $('#kI').innerHTML=[['',KC.label],KC.ota&&['Τοπική κοινότητα',KC.ota],['Εμβαδόν',f2(KC.area)+' m²'],
     KC.ka!=null&&Math.abs(KC.ka-KC.area)>0.01&&['Εμβαδόν Κτηματολογίου',f2(KC.ka)+' m²'],['Περίμετρος',f2(KC.perim)+' m'],
     ['Κορυφές',n+(h?` (με ${h} ${h===1?'οπή':'οπές'})`:'')]].filter(Boolean).map(([k,v])=>k?`<span>${k}:</span> ${esc(v)}`:`<b>${esc(v)}</b>`).join('<br>');
   const hj=sameK(KC.kaek).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -831,7 +831,7 @@ function renderStats(){const js=filtered(),y=$('#fy').value,st=$('#fs').value;
     ${yr.length>1||!y?`<div class="st"><h4>Ανά έτος</h4><table class="yt"><tr><th>Έτος</th><th>Εργ.</th><th>Αμοιβές</th><th>Εισπρ.</th><th>Υπόλ.</th></tr>
       ${yr.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${eur(o.f)}</td><td>${eur(o.p)}</td><td style="color:${o.b?'var(--red)':'inherit'}">${eur(o.b)}</td></tr>`).join('')}</table></div>`:''}
     ${byCli.length?`<div class="st"><h4>Πελάτες με τις μεγαλύτερες αμοιβές</h4>${bars(byCli,()=>'#0b4a9c',o=>` · ${eur(o.v)}`)}</div>`:''}
-    ${byOta.length?`<div class="st"><h4>Δήμοι με τις περισσότερες εργασίες</h4>${bars(byOta,()=>'#14b8a6')}</div>`:''}`}
+    ${byOta.length?`<div class="st"><h4>Τοπικές κοινότητες (ΟΤΑ) με τις περισσότερες εργασίες</h4>${bars(byOta,()=>'#14b8a6')}</div>`:''}`}
 
 /* ---- όρια γεωτεμαχίων με τον αριθμό ΚΑΕΚ (απευθείας από το Κτηματολόγιο, χρειάζεται internet) ---- */
 map.createPane('par').style.zIndex=350;   // κάτω από τις εργασίες: το πάτημα σε εργασία ανοίγει την εργασία
