@@ -275,7 +275,7 @@ async function loadData(force){const my=++LSEQ;
   $('#upd')&&($('#upd').textContent=updText());
   STAMP=D.stamp;CL=new Map((D.clients||[]).map(c=>[c.key||ckey(c.name),c]));
   D.jobs.forEach(j=>{const c=card(j.client);
-    j._s=norm([j.title,j.client,j.main_kaek,j.ota,j.dimos,j.nomos,j.address,j.descr,j.notes,j.type,c.afm,c.address,(j.kaek||[]).map(k=>k.kaek).join(' ')].join(' '));
+    j._s=norm([j.title,j.client,j.main_kaek,j.ota,j.dimos,j.nomos,(j.klir||[]).map(o=>'τεμ '+o.a+' '+(o.d||'')).join(' '),j.address,j.descr,j.notes,j.type,c.afm,c.address,(j.kaek||[]).map(k=>k.kaek).join(' ')].join(' '));
     j._d=digits([j.phone,c.phone,c.afm,j.main_kaek].join(' '))});
   const ys=[...new Set(D.jobs.map(j=>(j.date||'').slice(0,4)).filter(Boolean))].sort().reverse();
   const fy=$('#fy').value,fs=$('#fs').value;
@@ -368,7 +368,7 @@ function openJob(id){const j=D.jobs.find(x=>x.id===id);if(!j)return;const c=card
     <div class="box">${row('Πελάτης',esc(j.client))}${row('Τηλέφωνο',esc(phone))}${row('ΑΦΜ',esc(c.afm))}${row('Ημερομηνία',esc(dmy(j.date)))}
       ${row('Είδος',esc(j.type))}${row('Κατάσταση',esc(j.status))}${j.visit?row('Ραντεβού','📅 '+esc(vText(j.visit))):''}${dInfo(j)?row('Προθεσμία','⏰ '+esc(dmy(j.deadline))+' · '+esc(dText(dInfo(j).d))+(j.deadline_note?' · '+esc(j.deadline_note):'')):''}${row('Διεύθυνση',esc(j.address||c.address))}</div>
     <div class="sec">Ακίνητο</div>
-    <div class="box">${row('ΚΑΕΚ',esc(j.main_kaek))}${row('Τοπική κοινότητα',esc(j.ota))}${row('Δήμος',esc(j.dimos))}${row('Νομός',esc(j.nomos))}
+    <div class="box">${row('ΚΑΕΚ',esc(j.main_kaek))}${row('Τοπική κοινότητα',esc(j.ota))}${row('Δήμος',esc(j.dimos))}${row('Νομός',esc(j.nomos))}${row('Κληροτεμάχιο',(j.klir||[]).map((o,i)=>(i?'<span style="font-weight:400;color:#6b7280">Επίσης: ':'')+esc('Τεμ. '+(o.a||'?')+(o.c?' (κοινόχρηστο)':'')+(o.d?' · '+o.d:'')+(!i&&o.y?' · '+o.y:'')+(!i&&o.e?' · '+o.e+' m²':'')+(o.pct!=null?' · '+(+o.pct).toFixed(1)+'%':''))+(i?'</span>':'')).join('<br>'))}
       ${isPt(j)?row('Θέση','σημείο'):row('Εμβαδόν',fmt(j.area,2)+' m²')+row('Περίμετρος',j.perimeter?fmt(j.perimeter,2)+' m':'')}
       ${j.center?row('Χ, Υ (ΕΓΣΑ87)',fmt(j.center[0],2)+', '+fmt(j.center[1],2)):''}
       ${(j.kaek||[]).length>1?row('Όλα τα ΚΑΕΚ',j.kaek.map(k=>esc(k.kaek)+(k.pct!=null?` (${fmt(k.pct)}%)`:'')).join('<br>')):''}</div>
