@@ -275,7 +275,7 @@ async function loadData(force){const my=++LSEQ;
   $('#upd')&&($('#upd').textContent=updText());
   STAMP=D.stamp;CL=new Map((D.clients||[]).map(c=>[c.key||ckey(c.name),c]));
   D.jobs.forEach(j=>{const c=card(j.client);
-    j._s=norm([j.title,j.client,j.main_kaek,j.ota,j.nomos,j.address,j.descr,j.notes,j.type,c.afm,c.address,(j.kaek||[]).map(k=>k.kaek).join(' ')].join(' '));
+    j._s=norm([j.title,j.client,j.main_kaek,j.ota,j.dimos,j.nomos,j.address,j.descr,j.notes,j.type,c.afm,c.address,(j.kaek||[]).map(k=>k.kaek).join(' ')].join(' '));
     j._d=digits([j.phone,c.phone,c.afm,j.main_kaek].join(' '))});
   const ys=[...new Set(D.jobs.map(j=>(j.date||'').slice(0,4)).filter(Boolean))].sort().reverse();
   const fy=$('#fy').value,fs=$('#fs').value;
@@ -294,7 +294,7 @@ function filtered(){const q=norm($('#q').value.trim()),qd=/^[\d\s]{3,}$/.test($(
   return D.jobs.filter(j=>(!y||(j.date||'').startsWith(y))&&(!s||j.status===s)&&(!q||q.split(/\s+/).every(w=>j._s.includes(w))||(qd&&j._d.includes(qd))))}
 function jobCard(j){const b=balOf(j);
   return `<div class="card" data-j="${j.id}" style="border-left-color:${typeColor(j.type)}"><div class="t">${esc(j.title||'(χωρίς τίτλο)')}</div>
-    <div class="m">${esc([dmy(j.date),j.client,j.ota].filter(Boolean).join(' · '))}</div>
+    <div class="m">${esc([dmy(j.date),j.client,j.ota,j.dimos&&'Δ. '+j.dimos].filter(Boolean).join(' · '))}</div>
     <div class="pills"><span class="pill">${esc(j.type||'')}</span><span class="pill">${esc(j.status||'')}</span>${j._pend?`<span class="pend">⏳ ${j._pend}</span>`:''}${j.main_kaek?`<span class="pill k">${esc(j.main_kaek)}</span>`:''}
     ${isPt(j)?'<span class="pill">📍 σημείο</span>':j.area?`<span class="pill">${fmt(j.area)} m²</span>`:''}${b?`<span class="pill owe">χρωστά ${fmt(b,2)} €</span>`:''}${vPill(j)}${dPill(j)}</div></div>`}
 function render(){const L_=filtered();
@@ -368,7 +368,7 @@ function openJob(id){const j=D.jobs.find(x=>x.id===id);if(!j)return;const c=card
     <div class="box">${row('Πελάτης',esc(j.client))}${row('Τηλέφωνο',esc(phone))}${row('ΑΦΜ',esc(c.afm))}${row('Ημερομηνία',esc(dmy(j.date)))}
       ${row('Είδος',esc(j.type))}${row('Κατάσταση',esc(j.status))}${j.visit?row('Ραντεβού','📅 '+esc(vText(j.visit))):''}${dInfo(j)?row('Προθεσμία','⏰ '+esc(dmy(j.deadline))+' · '+esc(dText(dInfo(j).d))+(j.deadline_note?' · '+esc(j.deadline_note):'')):''}${row('Διεύθυνση',esc(j.address||c.address))}</div>
     <div class="sec">Ακίνητο</div>
-    <div class="box">${row('ΚΑΕΚ',esc(j.main_kaek))}${row('Τοπική κοινότητα',esc(j.ota))}${row('Νομός',esc(j.nomos))}
+    <div class="box">${row('ΚΑΕΚ',esc(j.main_kaek))}${row('Τοπική κοινότητα',esc(j.ota))}${row('Δήμος',esc(j.dimos))}${row('Νομός',esc(j.nomos))}
       ${isPt(j)?row('Θέση','σημείο'):row('Εμβαδόν',fmt(j.area,2)+' m²')+row('Περίμετρος',j.perimeter?fmt(j.perimeter,2)+' m':'')}
       ${j.center?row('Χ, Υ (ΕΓΣΑ87)',fmt(j.center[0],2)+', '+fmt(j.center[1],2)):''}
       ${(j.kaek||[]).length>1?row('Όλα τα ΚΑΕΚ',j.kaek.map(k=>esc(k.kaek)+(k.pct!=null?` (${fmt(k.pct)}%)`:'')).join('<br>')):''}</div>
@@ -818,6 +818,7 @@ function renderStats(){const js=filtered(),y=$('#fy').value,st=$('#fs').value;
   const SC={'Προσφορά':'#9ca3af','Σε εξέλιξη':'#f59e0b','Ολοκληρώθηκε':'#3b82f6','Εξοφλήθηκε':'#16a34a'};
   const byStat=grp(j=>j.status).sort((a,b)=>(D.meta.statuses||[]).indexOf(a[0])-(D.meta.statuses||[]).indexOf(b[0]));
   const byOta=grp(j=>j.ota).filter(r=>r[0]!=='—').sort((a,b)=>b[1].n-a[1].n).slice(0,8);
+  const byDim=grp(j=>j.dimos).filter(r=>r[0]!=='—').sort((a,b)=>b[1].n-a[1].n).slice(0,8);
   const byCli=grp(j=>j.client,fee).filter(r=>r[0]!=='—').sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n).slice(0,8);
   const yrs=new Map();js.forEach(j=>{const k=(j.date||'').slice(0,4)||'—';const o=yrs.get(k)||{n:0,f:0,p:0,b:0};o.n++;o.f+=fee(j);o.p+=paidOf(j);o.b+=balOf(j);yrs.set(k,o)});
   const yr=[...yrs.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
@@ -832,6 +833,7 @@ function renderStats(){const js=filtered(),y=$('#fy').value,st=$('#fs').value;
     ${yr.length>1||!y?`<div class="st"><h4>Ανά έτος</h4><table class="yt"><tr><th>Έτος</th><th>Εργ.</th><th>Αμοιβές</th><th>Εισπρ.</th><th>Υπόλ.</th></tr>
       ${yr.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${eur(o.f)}</td><td>${eur(o.p)}</td><td style="color:${o.b?'var(--red)':'inherit'}">${eur(o.b)}</td></tr>`).join('')}</table></div>`:''}
     ${byCli.length?`<div class="st"><h4>Πελάτες με τις μεγαλύτερες αμοιβές</h4>${bars(byCli,()=>'#0b4a9c',o=>` · ${eur(o.v)}`)}</div>`:''}
+    ${byDim.length?`<div class="st"><h4>Δήμοι με τις περισσότερες εργασίες</h4>${bars(byDim,()=>'#6366f1')}</div>`:''}
     ${byOta.length?`<div class="st"><h4>Τοπικές κοινότητες (ΟΤΑ) με τις περισσότερες εργασίες</h4>${bars(byOta,()=>'#14b8a6')}</div>`:''}`}
 
 /* ---- όρια γεωτεμαχίων με τον αριθμό ΚΑΕΚ (απευθείας από το Κτηματολόγιο, χρειάζεται internet) ---- */
