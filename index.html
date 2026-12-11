@@ -359,11 +359,10 @@ function openJob(id){const j=D.jobs.find(x=>x.id===id);if(!j)return;const c=card
     <div class="acts">
       ${phone?`<a class="pri" href="tel:${esc(digits(phone))}">📞 Κλήση</a>`:''}
       ${ll?`<a href="https://www.google.com/maps/search/?api=1&query=${ll[0].toFixed(6)},${ll[1].toFixed(6)}" target="_blank" rel="noopener">🧭 Πλοήγηση</a>`:''}
-      ${email?`<a href="mailto:${esc(email)}">✉ Email</a>`:''}
       ${ll?`<button id="toMap">🗺 Στον χάρτη</button>`:''}
       ${j.main_kaek?`<button id="toKaek">▦ ΚΑΕΚ → DXF/TXT/KML${isPro()?'':'<span class="prob">PRO</span>'}</button>`:''}
     </div>
-    ${j._tmp?`<div class="box" style="background:#fff8e1;color:#7a4b00;font-size:13.5px;padding:9px 14px">⏳ Νέα εργασία από το πεδίο · θα αποθηκευτεί στον υπολογιστή μόλις ανοίξει ένας. Μετά μπορείς να της κάνεις αλλαγές.</div>`:`<div class="fld"><button data-e="status">🔄 Κατάσταση</button><button data-e="visit">📅 Ραντεβού</button><button data-e="note">📝 Σημείωση</button><button data-e="pay">💶 Πληρωμή</button></div>`}
+    ${j._tmp?`<div class="box" style="background:#fff8e1;color:#7a4b00;font-size:13.5px;padding:9px 14px">⏳ Νέα εργασία από το πεδίο · θα αποθηκευτεί στον υπολογιστή μόλις ανοίξει ένας. Μετά μπορείς να της κάνεις αλλαγές.</div>`:`<div class="fld"><button data-e="status">🔄 Κατάσταση</button><button data-e="visit">📅 Ραντεβού</button><button data-e="note">📝 Σημείωση</button><button data-e="pay">💶 Πληρωμή</button>${canEdit()?'<button data-e="edit">✎ Επεξεργασία</button>':''}<button data-e="mail">✉ Email${email?'':' <small style="font-weight:400">(χωρίς email)</small>'}</button></div>`}
     ${ll?'<div class="gps" id="gpsBox"><button id="gpsGo">📍 Πού είμαι σε σχέση με την εργασία</button></div>':''}
     ${j._pend?`<div class="box" style="background:#fff8e1;color:#7a4b00;font-size:13.5px;padding:9px 14px">⏳ ${j._pend} ${j._pend===1?'αλλαγή περιμένει':'αλλαγές περιμένουν'} να ανοίξει ένας υπολογιστής σου· θα σταλούν μόνες τους.</div>`:''}
     <div class="box">${row('Πελάτης',esc(j.client))}${row('Τηλέφωνο',esc(phone))}${row('ΑΦΜ',esc(c.afm))}${row('Ημερομηνία',esc(dmy(j.date)))}
@@ -373,12 +372,14 @@ function openJob(id){const j=D.jobs.find(x=>x.id===id);if(!j)return;const c=card
       ${isPt(j)?row('Θέση','σημείο'):row('Εμβαδόν',fmt(j.area,2)+' m²')+row('Περίμετρος',j.perimeter?fmt(j.perimeter,2)+' m':'')}
       ${j.center?row('Χ, Υ (ΕΓΣΑ87)',fmt(j.center[0],2)+', '+fmt(j.center[1],2)):''}
       ${(j.kaek||[]).length>1?row('Όλα τα ΚΑΕΚ',j.kaek.map(k=>esc(k.kaek)+(k.pct!=null?` (${fmt(k.pct)}%)`:'')).join('<br>')):''}</div>
+    ${kaekHist(j)}
     ${+j.fee?`<div class="sec">Οικονομικά</div><div class="box">${row('Αμοιβή',fmt(+j.fee,2)+' €')}${row('Πληρώθηκαν',fmt(paidOf(j),2)+' €')}
       ${b?row('Υπόλοιπο',`<span style="color:var(--red);font-weight:600">${fmt(b,2)} €</span>`):''}
       ${pays.map(p=>row(dmy(p.date)||'πληρωμή',fmt(+p.amount,2)+' €'+(p.note?` <small style="color:var(--mute)">${esc(p.note)}</small>`:''))).join('')}</div>`:''}
     ${j.descr||j.notes?`<div class="sec">Σημειώσεις</div><div class="box"><div class="note">${esc([j.descr,j.notes].filter(Boolean).join('\n\n'))}</div></div>`:''}
     ${j.folder?`<div class="sec">Φάκελος στον υπολογιστή</div><div class="box"><div class="note" style="font-size:13px;color:var(--mute)">${esc(j.folder)}</div></div>`:''}`);
   document.querySelectorAll('#db [data-e]').forEach(b=>b.onclick=()=>editJob(j,b.dataset.e));
+  $('#db').onclick=e=>{const x=e.target.closest('.hist [data-j]');if(x){e.stopPropagation();history.back();setTimeout(()=>openJob(+x.dataset.j),80)}};
   if($('#gpsGo'))$('#gpsGo').onclick=()=>{GPSJ=j;gpsStart();gpsJob()};
   if(GPSJ&&GPSJ.id===j.id&&GPS)setTimeout(gpsJob,300);
   if($('#toMap'))$('#toMap').onclick=()=>{history.back();show('vMap');setTimeout(()=>{
@@ -410,8 +411,10 @@ function applyOne(j,c){
   else if(c.op==='note')j.notes=(j.notes?j.notes.replace(/\s+$/,'')+'\n':'')+'📱 '+hhmm(c.at)+' · '+c.text;
   else if(c.op==='visit')j.visit=c.visit;
   else if(c.op==='pay')j.payments=(j.payments||[]).concat([{date:c.date,amount:+c.amount,note:('📱 '+(c.note||'')).trim()}]);
+  else if(c.op==='edit')for(const k in (c.fields||{}))j[k]=k==='fee'?(c.fields[k]===''||c.fields[k]==null?null:+c.fields[k]):c.fields[k];
   j._pend=(j._pend||0)+1}
 function newJobOf(c){return{id:c.job,title:c.title,client:c.client,phone:c.phone,type:c.type,status:c.status,visit:c.visit,center:[c.x,c.y],rings:[],
+  email:c.email||'',address:c.address||'',fee:c.fee===''||c.fee==null?null:+c.fee,main_kaek:c.main_kaek||'',deadline:c.deadline||'',deadline_note:c.deadline_note||'',descr:c.descr||'',
   date:new Date(c.at).toISOString().slice(0,10),notes:c.notes?'📱 '+c.notes:'',payments:[],kaek:[],_tmp:true,_pend:1,_s:norm([c.title,c.client,c.notes,c.type].join(' ')),_d:digits(c.phone)}}
 function applyQ(){D.jobs=D.jobs.filter(j=>!j._tmp);D.jobs.forEach(j=>delete j._pend);
   const done=new Set(D.applied||[]),wk=Date.now()-30*864e5;
@@ -450,6 +453,8 @@ function addChange(j,c){c=Object.assign({id:uid(),job:j.id,at:Date.now()},c);sav
 function closeEd(){$('#ed').classList.remove('on')}
 $('#ed').onclick=e=>{if(e.target.id==='ed')closeEd()};
 function editJob(j,what){const s=$('#eds');const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  if(what==='edit')return editAll(j);
+  if(what==='mail')return mailSheet(j);
   if(what==='status'){
     s.innerHTML='<h3>Κατάσταση · '+esc(j.title||'')+'</h3>'+(D.meta.statuses||[]).map(x=>`<button class="opt${x===j.status?' cur':''}" data-s="${esc(x)}">${x===j.status?'✓ ':''}${esc(x)}</button>`).join('')+'<div class="bt"><button class="no">Άκυρο</button></div>';
     s.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.s===j.status)return closeEd();addChange(j,{op:'status',status:b.dataset.s,prev:j.status||''})})}
@@ -468,6 +473,90 @@ function editJob(j,what){const s=$('#eds');const today=new Date(Date.now()-new D
     setTimeout(()=>$('#eA').focus(),100);
     $('#eOk').onclick=()=>{const a=parseFloat(String($('#eA').value).replace(/\s/g,'').replace(',','.'));if(!(a>0))return $('#eA').focus();
       addChange(j,{op:'pay',amount:Math.round(a*100)/100,date:$('#eD').value||today,note:$('#eN').value.trim()})}}
+  s.querySelector('.no').onclick=closeEd;$('#ed').classList.add('on')}
+
+/* ---- ✎ Επεξεργασία όλων των στοιχείων (ο υπολογιστής πρέπει να την υποστηρίζει: caps «edit») ---- */
+const canEdit=()=>((D.meta&&D.meta.caps)||[]).includes('edit');
+const kN=k=>String(k||'').toUpperCase().replace(/\s+/g,'');
+const sameK=(k,ex)=>{k=kN(k);return k?D.jobs.filter(x=>kN(x.main_kaek)===k&&x.id!==ex):[]};
+function kaekHist(j){const l=sameK(j.main_kaek,j.id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));if(!l.length)return'';
+  return `<div class="sec">🏠 Ιστορικό ακινήτου · ${l.length} ${l.length===1?'ακόμη εγγραφή':'ακόμη εγγραφές'} με τον ίδιο ΚΑΕΚ</div><div class="hist">${l.map(jobCard).join('')}</div>`}
+const numIn=v=>{v=String(v==null?'':v).trim().replace(/\s/g,'').replace(',','.');return v===''?'':(isNaN(+v)?null:Math.round(+v*100)/100)};
+const EF=['title','client','phone','email','address','date','type','status','fee','main_kaek','deadline','deadline_note','descr','notes'];
+function editAll(j){const s=$('#eds');const pro=isPro();let fromK=false;
+  const v=k=>esc(j[k]==null?'':j[k]);
+  const opts=(arr,cur)=>arr.concat(cur&&!arr.includes(cur)?[cur]:[]).map(t=>`<option${t===cur?' selected':''}>${esc(t)}</option>`).join('');
+  s.innerHTML=`<h3>✎ ${esc(j.title||'Εργασία')}</h3>
+    <label>Τίτλος</label><input id="xf_title" value="${v('title')}">
+    <label>Πελάτης</label><input id="xf_client" value="${v('client')}" list="xfCl" autocomplete="off"><datalist id="xfCl">${[...new Set(D.jobs.map(x=>x.client).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <label>Τηλέφωνο</label><input id="xf_phone" type="tel" inputmode="tel" value="${v('phone')}">
+    <label>Email ιδιοκτήτη</label><input id="xf_email" type="email" inputmode="email" autocapitalize="off" value="${v('email')}">
+    <label>Διεύθυνση / θέση</label><input id="xf_address" value="${v('address')}">
+    <label>Ημερομηνία</label><input id="xf_date" type="date" value="${v('date')}">
+    <label>Είδος</label><select id="xf_type">${opts(D.meta.types||[],j.type||'')}</select>
+    <label>Κατάσταση</label><select id="xf_status">${opts(D.meta.statuses||[],j.status||'')}</select>
+    <label>Αμοιβή (€)</label><input id="xf_fee" inputmode="decimal" value="${j.fee==null?'':esc(j.fee)}">
+    <label>ΚΑΕΚ</label><div style="display:flex;gap:6px"><input id="xf_main_kaek" value="${v('main_kaek')}" inputmode="numeric" style="flex:1;font-family:monospace"><button type="button" id="xfK" class="ib" style="background:#eef5ff;color:#0b4a9c;margin-bottom:9px;white-space:nowrap">▦ Όριο</button></div>
+    <div id="xfKm" style="font-size:12.5px;color:var(--mute);margin:-4px 0 9px">Πάτα «▦ Όριο» για να μπει και το όριο του ΚΑΕΚ από το Κτηματολόγιο.</div>
+    ${pro?`<label>⏰ Προθεσμία</label><input id="xf_deadline" type="date" value="${v('deadline')}"><input id="xf_deadline_note" placeholder="για τι; π.χ. κατάθεση στο Κτηματολόγιο" value="${v('deadline_note')}">`:''}
+    <label>Περιγραφή</label><textarea id="xf_descr" style="min-height:60px">${v('descr')}</textarea>
+    <label>Σημειώσεις</label><textarea id="xf_notes" style="min-height:90px">${v('notes')}</textarea>
+    <div class="bt"><button class="no">Άκυρο</button><button class="ok" id="eOk">Αποθήκευση</button></div>`;
+  $('#xf_main_kaek').oninput=()=>{fromK=false;$('#xfKm').textContent='Πάτα «▦ Όριο» για να μπει και το όριο του ΚΑΕΚ από το Κτηματολόγιο.'};
+  $('#xfK').onclick=async()=>{const k=kN($('#xf_main_kaek').value);if(!k)return $('#xf_main_kaek').focus();$('#xfKm').textContent='Αναζήτηση στο Κτηματολόγιο…';
+    try{const r=await findParcel({where:`KAEK='${k.replace(/'/g,"''")}'`});
+      if(!r){fromK=false;$('#xfKm').innerHTML='<span style="color:var(--red)">Δεν βρέθηκε αυτός ο ΚΑΕΚ στο Κτηματολόγιο</span>';return}
+      const rr=cleanRings(r.f.geometry.rings),a=Math.abs(rr.reduce((t,x)=>t+sArea(x.pts),0));
+      fromK=true;$('#xf_main_kaek').value=k;$('#xfKm').innerHTML=`<span style="color:#1a7f37">✓ Βρέθηκε (${esc(r.label)}) · εμβαδόν ${f2(a)} m² · το όριο θα μπει στην εργασία</span>`}
+    catch(e){$('#xfKm').innerHTML='<span style="color:var(--red)">Κτηματολόγιο: '+esc(e.message)+'</span>'}};
+  s.querySelector('.no').onclick=closeEd;
+  $('#eOk').onclick=()=>{const fields={},base={};
+    for(const k of EF){const el=$('#xf_'+k);if(!el)continue;let nv=el.value;
+      if(k==='fee'){nv=numIn(nv);if(nv===null){mtoast('Η αμοιβή πρέπει να είναι αριθμός',3000);return el.focus()}
+        const ov=j.fee==null?'':+j.fee;if(nv===ov||(nv!==''&&ov!==''&&Math.abs(nv-ov)<0.005))continue}
+      else{if(k==='main_kaek')nv=kN(nv);else nv=nv.trim();const ov=String(j[k]==null?'':j[k]).trim();if(nv===ov)continue}
+      fields[k]=nv;base[k]=j[k]==null?'':j[k]}
+    if(!Object.keys(fields).length&&!fromK){closeEd();return mtoast('Καμία αλλαγή',2000)}
+    if(fields.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)){mtoast('Το email δεν φαίνεται σωστό',3000);return $('#xf_email').focus()}
+    const c={op:'edit',fields,base};if(fromK){c.fromkaek=true;c.main_kaek=kN($('#xf_main_kaek').value)}
+    addChange(j,c)};
+  $('#ed').classList.add('on')}
+
+/* ---- ✉ Έτοιμα email στον πελάτη (ίδια κείμενα με τον υπολογιστή) · ανοίγουν ως πρόχειρο στο Mail / Gmail ---- */
+const MAIL_KIND={'Τοπογραφικό διάγραμμα':['το τοπογραφικό διάγραμμα','n'],'Διάγραμμα Κτηματολογίου':['το διάγραμμα για το Κτηματολόγιο','n'],
+  'Κατάτμηση / Συνένωση':['η μελέτη κατάτμησης / συνένωσης','f'],'Οριζοντιογραφία':['η οριζοντιογραφία','f'],'Αποτύπωση':['η αποτύπωση','f'],
+  'Χάραξη / Επισήμανση':['η χάραξη / επισήμανση των ορίων','f'],'Υψομετρική μελέτη':['η υψομετρική μελέτη','f']};
+const mk=d=>{const k=MAIL_KIND[d.type]||['η εργασία','f'];return{what:k[0],acc:k[0].replace(/^η /,'την '),it:k[1]==='n'?'το':'την',ready:k[1]==='n'?'έτοιμο':'έτοιμη',name:(d.type&&d.type!=='Άλλο')?d.type:'Εργασία'}};
+const mHello=d=>d.client?`Αξιότιμε/η κ. ${d.client},`:'Αξιότιμε/η κύριε/κυρία,';
+const mWhere=d=>`της ιδιοκτησίας σας${d.address?' στη θέση «'+d.address+'»':''}${d.kaek?' (ΚΑΕΚ '+d.kaek+')':''}`;
+const mSign=()=>`Με εκτίμηση,\n${(D.meta&&D.meta.about)||''}`;
+const mSubj=(pre,d)=>pre+(d.kaek?' — ΚΑΕΚ '+d.kaek:(d.address?' — '+d.address:(d.title?' — '+d.title:'')));
+const MAIL_TPL=[
+ {name:'✅ Ολοκληρώθηκε — έτοιμο για παραλαβή',subject:d=>mSubj('Ολοκλήρωση: '+mk(d).name,d),body:d=>{const k=mk(d);return `${mHello(d)}\n\nΣας ενημερώνω ότι ολοκληρώθηκε ${k.what} ${mWhere(d)} και είναι ${k.ready} για παραλαβή.\n\nΜπορείτε να ${k.it} παραλάβετε από το γραφείο μας, κατόπιν τηλεφωνικής συνεννόησης για την ώρα που σας εξυπηρετεί. Εναλλακτικά, αν σας διευκολύνει, μπορούμε να σας ${k.it} στείλουμε με email.\n\nΓια οποιαδήποτε διευκρίνιση είμαι στη διάθεσή σας.\n\n${mSign()}`}},
+ {name:'📎 Ολοκληρώθηκε — αποστολή με email',subject:d=>mSubj('Ολοκλήρωση: '+mk(d).name,d),body:d=>{const k=mk(d);return `${mHello(d)}\n\nΣας ενημερώνω ότι ολοκληρώθηκε ${k.what} ${mWhere(d)}.\n\nΣας ${k.it} επισυνάπτω σε ηλεκτρονική μορφή (PDF). Τα υπογεγραμμένα πρωτότυπα είναι έτοιμα για παραλαβή από το γραφείο όποτε σας εξυπηρετεί.\n\nΓια οποιαδήποτε διευκρίνιση είμαι στη διάθεσή σας.\n\n${mSign()}`}},
+ {name:'📄 Χρειάζονται έγγραφα',subject:d=>mSubj('Απαραίτητα έγγραφα: '+mk(d).name,d),body:d=>{const k=mk(d);return `${mHello(d)}\n\nΓια να προχωρήσει ${k.what} ${mWhere(d)}, θα χρειαστώ τα παρακάτω έγγραφα:\n\n- Τίτλο ιδιοκτησίας (συμβόλαιο) με το συνημμένο τοπογραφικό, αν υπάρχει\n- Πιστοποιητικό ή απόσπασμα Κτηματολογίου (ΚΑΕΚ)\n- Παλαιότερα τοπογραφικά ή άδειες της ιδιοκτησίας, αν υπάρχουν\n- Αντίγραφο ταυτότητας και ΑΦΜ του ιδιοκτήτη\n\nΜπορείτε να μου τα στείλετε απαντώντας σε αυτό το email ή να τα φέρετε στο γραφείο.\n\n${mSign()}`}},
+ {name:'📍 Ραντεβού για αυτοψία',subject:d=>mSubj('Αυτοψία: '+mk(d).name,d),body:d=>{const k=mk(d);return `${mHello(d)}\n\nΓια ${k.acc} ${mWhere(d)} χρειάζεται επίσκεψη και μέτρηση στο ακίνητο.\n\nΠροτείνω να γίνει ${d.visit?'την '+d.visit:'την ……………… στις ………'} . Αν δεν σας εξυπηρετεί, πείτε μου ποια μέρα και ώρα σας βολεύει.\n\nΘα ήταν χρήσιμο να είστε παρών ή να υπάρχει κάποιος που γνωρίζει τα όρια της ιδιοκτησίας.\n\n${mSign()}`}},
+ {name:'💶 Υπενθύμιση εξόφλησης',subject:d=>mSubj('Υπενθύμιση εξόφλησης: '+mk(d).name,d),body:d=>{const k=mk(d);const fee=d.fee&&!isNaN(+d.fee)?fmt(+d.fee,2)+' €':'……… €';return `${mHello(d)}\n\nΣας υπενθυμίζω ότι για ${k.acc} ${mWhere(d)} εκκρεμεί η εξόφληση της αμοιβής, ύψους ${fee}.\n\nΜπορείτε να την εξοφλήσετε με κατάθεση στον λογαριασμό που σας έχω δώσει ή στο γραφείο. Αν έχετε ήδη πληρώσει, παρακαλώ αγνοήστε αυτό το μήνυμα.\n\nΣας ευχαριστώ.\n\n${mSign()}`}},
+ {name:'✉ Κενό μήνυμα',subject:d=>mSubj(mk(d).name,d),body:d=>`${mHello(d)}\n\n\n\n${mSign()}`}];
+function mailSheet(j){const s=$('#eds');const c=card(j.client);const b=balOf(j);
+  const d={to:j.email||c.email||'',client:j.client||'',title:j.title||'',kaek:j.main_kaek||'',address:j.address||'',type:j.type||'',
+    fee:b?String(b):(j.fee==null?'':String(j.fee)),visit:j.visit?vText(j.visit):''};
+  const def=b?4:j.status==='Ολοκληρώθηκε'?0:j.visit?3:0;
+  s.innerHTML=`<h3>✉ Email στον πελάτη</h3>
+    <label>Έτοιμο κείμενο</label><select id="mlT">${MAIL_TPL.map((t,i)=>`<option value="${i}"${i===def?' selected':''}>${esc(t.name)}</option>`).join('')}</select>
+    <label>Προς</label><input id="mlTo" type="email" inputmode="email" autocapitalize="off" value="${esc(d.to)}" placeholder="email ιδιοκτήτη">
+    <label>Θέμα</label><input id="mlS">
+    <label>Μήνυμα</label><textarea id="mlB" style="min-height:220px"></textarea>
+    <div style="font-size:12.5px;color:var(--mute);margin:-2px 0 8px">Ανοίγει ως <b>πρόχειρο</b>: το ελέγχεις και πατάς «Αποστολή» εκεί.${(D.meta&&D.meta.about)?'':' Η υπογραφή μπαίνει από τον υπολογιστή: Ρυθμίσεις → «Τα στοιχεία σου».'}</div>
+    <div class="bt" style="flex-wrap:wrap"><button class="no">Κλείσιμο</button><button class="no" id="mlC">📋 Αντιγραφή</button><button class="no" id="mlG">Gmail</button><button class="ok" id="mlM">📧 Mail</button></div>`;
+  const fill=()=>{const t=MAIL_TPL[+$('#mlT').value];$('#mlS').value=t.subject(d);$('#mlB').value=t.body(d).trim()};fill();$('#mlT').onchange=fill;
+  const parts=()=>{const to=$('#mlTo').value.trim();if(to&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)){mtoast('Το email δεν φαίνεται σωστό',3000);return null}
+    return{to,su:$('#mlS').value,bo:$('#mlB').value}};
+  $('#mlM').onclick=()=>{const p=parts();if(!p)return;location.href='mailto:'+encodeURIComponent(p.to)+'?subject='+encodeURIComponent(p.su)+'&body='+encodeURIComponent(p.bo)};
+  /* Gmail: η εφαρμογή Gmail του κινητού (αν δεν είναι εγκατεστημένη, χρησιμοποίησε το «📧 Mail») */
+  $('#mlG').onclick=()=>{const p=parts();if(!p)return;
+    location.href='googlegmail:///co?to='+encodeURIComponent(p.to)+'&subject='+encodeURIComponent(p.su)+'&body='+encodeURIComponent(p.bo)};
+  $('#mlC').onclick=async()=>{try{await navigator.clipboard.writeText($('#mlS').value+'\n\n'+$('#mlB').value);mtoast('Αντιγράφηκε',2000)}catch(e){mtoast('Δεν έγινε αντιγραφή',2500)}};
   s.querySelector('.no').onclick=closeEd;$('#ed').classList.add('on')}
 
 /* ---- ραντεβού πεδίου / πρόγραμμα ---- */
@@ -536,28 +625,51 @@ function openNew(){const s=$('#eds');let src=GPS?'gps':'gps';gpsStart();
   const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
   const st=(D.meta.statuses||[]).includes('Σε εξέλιξη')?'Σε εξέλιξη':(D.meta.statuses||[])[0]||'';
   s.innerHTML=`<h3>＋ Νέα εργασία από το πεδίο</h3>
-    <label>Θέση</label><div class="seg"><button data-src="gps" class="on">📍 Εδώ που είμαι</button><button data-src="map">🗺 Κέντρο χάρτη</button></div>
+    <label>Θέση</label><div class="seg"><button data-src="gps" class="on">📍 Εδώ που είμαι</button><button data-src="map">🗺 Κέντρο χάρτη</button><button data-src="kaek">▦ Με ΚΑΕΚ</button></div>
     <div class="gps" id="nwPos" style="padding:8px 12px"></div>
+    <label>ΚΑΕΚ${''}</label><div style="display:flex;gap:6px"><input id="nK" inputmode="numeric" style="flex:1;font-family:monospace" placeholder="προαιρετικό"><button type="button" id="nKf" class="ib" style="background:#eef5ff;color:#0b4a9c;margin-bottom:9px;white-space:nowrap">▦ Εύρεση</button></div>
     <label>Τίτλος</label><input id="nT" placeholder="π.χ. Χωράφι Παπαδόπουλου">
     <label>Πελάτης</label><input id="nC" list="nCl" autocomplete="off"><datalist id="nCl">${[...new Set(D.jobs.map(j=>j.client).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     <label>Τηλέφωνο</label><input id="nP" type="tel" inputmode="tel">
+    <label>Email ιδιοκτήτη</label><input id="nE" type="email" inputmode="email" autocapitalize="off">
+    <label>Διεύθυνση / θέση</label><input id="nA">
+    <label>Αμοιβή (€)</label><input id="nF" inputmode="decimal">
     <label>Είδος</label><select id="nY">${(D.meta.types||[]).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
     <label>Κατάσταση</label><select id="nS">${(D.meta.statuses||[]).map(t=>`<option${t===st?' selected':''}>${esc(t)}</option>`).join('')}</select>
     <label>📅 Ραντεβού πεδίου (προαιρετικά)</label><input id="nV" type="datetime-local">
+    ${isPro()?'<label>⏰ Προθεσμία (προαιρετικά)</label><input id="nDl" type="date"><input id="nDn" placeholder="για τι; π.χ. κατάθεση στο Κτηματολόγιο">':''}
     <label>Σημείωση</label><textarea id="nN" style="min-height:70px"></textarea>
     <div class="bt"><button class="no">Άκυρο</button><button class="ok" id="eOk">Αποθήκευση</button></div>`;
-  const pos=()=>{const e=$('#nwPos');if(!e)return;if(src==='map'){const c=map.getCenter();e.innerHTML='🗺 Θα μπει στο κέντρο του χάρτη <span class="sm">(άνοιξε πρώτα τον Χάρτη και μετακίνησέ τον στο σημείο)</span>'}
+  let KF=null;   // ο ΚΑΕΚ που βρέθηκε: {kaek, x, y, area}
+  const findK=async()=>{const k=kN($('#nK').value);if(!k){$('#nK').focus();return null}if(KF&&KF.kaek===k)return KF;
+    $('#nwPos').textContent='▦ Αναζήτηση ΚΑΕΚ '+k+' στο Κτηματολόγιο…';
+    try{const r=await findParcel({where:`KAEK='${k.replace(/'/g,"''")}'`});
+      if(!r){KF=null;$('#nwPos').innerHTML='<span style="color:var(--red)">Δεν βρέθηκε ο ΚΑΕΚ '+esc(k)+'</span>';return null}
+      const rr=cleanRings(r.f.geometry.rings),out=rr.filter(x=>!x.hole).sort((a,b)=>Math.abs(sArea(b.pts))-Math.abs(sArea(a.pts)))[0]||rr[0];
+      let cx=0,cy=0;out.pts.forEach(p=>{cx+=p[0];cy+=p[1]});cx/=out.pts.length;cy/=out.pts.length;
+      KF={kaek:k,x:cx,y:cy,area:Math.abs(rr.reduce((t,x)=>t+sArea(x.pts),0))};pos();return KF}
+    catch(e){$('#nwPos').innerHTML='<span style="color:var(--red)">Κτηματολόγιο: '+esc(e.message)+'</span>';return null}};
+  const pos=()=>{const e=$('#nwPos');if(!e)return;
+    if(src==='kaek'){e.innerHTML=KF?`▦ ΚΑΕΚ <b>${esc(KF.kaek)}</b> · εμβαδόν ${f2(KF.area)} m² · μπαίνει με το όριό του`:'▦ Γράψε τον ΚΑΕΚ από κάτω και πάτα «▦ Εύρεση»: η εργασία θα πάρει το όριο του γεωτεμαχίου';return}
+    if(src==='map'){const c=map.getCenter();e.innerHTML='🗺 Θα μπει στο κέντρο του χάρτη <span class="sm">(άνοιξε πρώτα τον Χάρτη και μετακίνησέ τον στο σημείο)</span>'}
     else e.innerHTML=GPS?`📍 Βρέθηκε η θέση σου · ακρίβεια ±${Math.round(GPS.acc)} m`:'📍 Ψάχνω τη θέση σου… (πάτα «Επιτρέπεται» αν ρωτήσει)'};
   window.onGps=pos;pos();
-  s.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{src=b.dataset.src;s.querySelectorAll('[data-src]').forEach(x=>x.classList.toggle('on',x===b));pos()});
+  s.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{src=b.dataset.src;s.querySelectorAll('[data-src]').forEach(x=>x.classList.toggle('on',x===b));pos();if(src==='kaek')setTimeout(()=>$('#nK').focus(),50)});
+  $('#nK').oninput=()=>{KF=null;if(src==='kaek')pos()};$('#nKf').onclick=()=>{if(src!=='kaek'){src='kaek';s.querySelectorAll('[data-src]').forEach(x=>x.classList.toggle('on',x.dataset.src==='kaek'))}findK()};
   $('#nC').onchange=()=>{if(!$('#nP').value){const c=card($('#nC').value),j=D.jobs.find(x=>ckey(x.client)===ckey($('#nC').value)&&x.phone);const ph=c.phone||(j&&j.phone);if(ph)$('#nP').value=ph}};
   s.querySelector('.no').onclick=()=>{window.onGps=null;closeEd()};
-  $('#eOk').onclick=()=>{let x,y;
-    if(src==='gps'){if(!GPS)return mtoast('Περίμενε να βρεθεί η θέση σου ή διάλεξε «Κέντρο χάρτη»',4000);x=GPS.x;y=GPS.y}
-    else{const c=map.getCenter();[x,y]=toEG(c.lat,c.lng)}
+  $('#eOk').onclick=async()=>{let x,y;
     const t=$('#nT').value.trim()||$('#nC').value.trim();if(!t)return $('#nT').focus();
+    const fee=numIn($('#nF').value);if(fee===null){mtoast('Η αμοιβή πρέπει να είναι αριθμός',3000);return $('#nF').focus()}
+    const em=$('#nE').value.trim();if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){mtoast('Το email δεν φαίνεται σωστό',3000);return $('#nE').focus()}
+    if(src==='kaek'){$('#eOk').disabled=true;const f=await findK();$('#eOk').disabled=false;if(!f)return;x=f.x;y=f.y}
+    else if(src==='gps'){if(!GPS)return mtoast('Περίμενε να βρεθεί η θέση σου ή διάλεξε «Κέντρο χάρτη»',4000);x=GPS.x;y=GPS.y}
+    else{const c=map.getCenter();[x,y]=toEG(c.lat,c.lng)}
     const c={id:uid(),job:-Date.now(),op:'new',at:Date.now(),x:Math.round(x*100)/100,y:Math.round(y*100)/100,title:t,client:$('#nC').value.trim(),
-      phone:$('#nP').value.trim(),type:$('#nY').value,status:$('#nS').value,visit:($('#nV').value||'').slice(0,16),notes:$('#nN').value.trim()};
+      phone:$('#nP').value.trim(),type:$('#nY').value,status:$('#nS').value,visit:($('#nV').value||'').slice(0,16),notes:$('#nN').value.trim(),
+      email:em,address:$('#nA').value.trim(),fee,main_kaek:kN($('#nK').value)};
+    if(src==='kaek')c.fromkaek=true;
+    if($('#nDl')&&$('#nDl').value){c.deadline=$('#nDl').value;c.deadline_note=$('#nDn').value.trim()}
     window.onGps=null;saveQ(Q().concat([c]));D.jobs.unshift(newJobOf(c));closeEd();render();
     mtoast('⏳ Αποθηκεύτηκε στο κινητό · στέλνεται…',2500);
     flushQ().then(ok=>{if(ok===true)loadData().catch(()=>{});else if(!ok)mtoast('📴 Κανένας υπολογιστής ανοιχτός · η εργασία θα σταλεί μόλις ανοίξει ένας',5000)})};
@@ -606,6 +718,10 @@ function kaekInfo(){if(!KC)return;const n=KC.rings.reduce((s,r)=>s+r.pts.length,
   $('#kI').innerHTML=[['',KC.label],KC.ota&&['Δήμος',KC.ota],['Εμβαδόν',f2(KC.area)+' m²'],
     KC.ka!=null&&Math.abs(KC.ka-KC.area)>0.01&&['Εμβαδόν Κτηματολογίου',f2(KC.ka)+' m²'],['Περίμετρος',f2(KC.perim)+' m'],
     ['Κορυφές',n+(h?` (με ${h} ${h===1?'οπή':'οπές'})`:'')]].filter(Boolean).map(([k,v])=>k?`<span>${k}:</span> ${esc(v)}`:`<b>${esc(v)}</b>`).join('<br>');
+  const hj=sameK(KC.kaek).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(hj.length)$('#kI').insertAdjacentHTML('beforeend',`<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--line)"><b>🏠 ${hj.length} ${hj.length===1?'εργασία':'εργασίες'} σε αυτό το ΚΑΕΚ:</b>`+
+    hj.slice(0,8).map(j=>`<div data-kj="${j.id}" style="padding:5px 0;color:#0b4a9c;cursor:pointer">› ${esc(j.title||'(χωρίς τίτλο)')} <span style="color:var(--mute)">· ${esc([(j.date||'').slice(0,4),j.client,j.status].filter(Boolean).join(' · '))}</span></div>`).join('')+'</div>');
+  $('#kI').onclick=e=>{const x=e.target.closest('[data-kj]');if(x)openJob(+x.dataset.kj)};
   const x=$('#kx');x.hidden=false;x.classList.toggle('lock',!isPro());
   x.querySelectorAll('.prob').forEach(e=>e.remove());if(!isPro())x.querySelectorAll('button').forEach(b=>b.insertAdjacentHTML('beforeend','<span class="prob">PRO</span>'))}
 async function kaekFind(k){kaekOpen();k=String(k||'').replace(/\s+/g,'').toUpperCase();if(!k)return;
