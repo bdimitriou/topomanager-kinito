@@ -477,6 +477,7 @@ function editJob(j,what){const s=$('#eds');const today=new Date(Date.now()-new D
 
 /* ---- ✎ Επεξεργασία όλων των στοιχείων (ο υπολογιστής πρέπει να την υποστηρίζει: caps «edit») ---- */
 const canEdit=()=>((D.meta&&D.meta.caps)||[]).includes('edit');
+const canNewFull=()=>((D.meta&&D.meta.caps)||[]).includes('newfull');
 const kN=k=>String(k||'').toUpperCase().replace(/\s+/g,'');
 const sameK=(k,ex)=>{k=kN(k);return k?D.jobs.filter(x=>kN(x.main_kaek)===k&&x.id!==ex):[]};
 function kaekHist(j){const l=sameK(j.main_kaek,j.id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));if(!l.length)return'';
@@ -485,7 +486,7 @@ const numIn=v=>{v=String(v==null?'':v).trim().replace(/\s/g,'').replace(',','.')
 const EF=['title','client','phone','email','address','date','type','status','fee','main_kaek','deadline','deadline_note','descr','notes'];
 function editAll(j){const s=$('#eds');const pro=isPro();let fromK=false;
   const v=k=>esc(j[k]==null?'':j[k]);
-  const opts=(arr,cur)=>arr.concat(cur&&!arr.includes(cur)?[cur]:[]).map(t=>`<option${t===cur?' selected':''}>${esc(t)}</option>`).join('');
+  const opts=(arr,cur)=>(cur?'':'<option value="" selected>—</option>')+arr.concat(cur&&!arr.includes(cur)?[cur]:[]).map(t=>`<option${t===cur?' selected':''}>${esc(t)}</option>`).join('');
   s.innerHTML=`<h3>✎ ${esc(j.title||'Εργασία')}</h3>
     <label>Τίτλος</label><input id="xf_title" value="${v('title')}">
     <label>Πελάτης</label><input id="xf_client" value="${v('client')}" list="xfCl" autocomplete="off"><datalist id="xfCl">${[...new Set(D.jobs.map(x=>x.client).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
@@ -625,19 +626,19 @@ function openNew(){const s=$('#eds');let src=GPS?'gps':'gps';gpsStart();
   const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
   const st=(D.meta.statuses||[]).includes('Σε εξέλιξη')?'Σε εξέλιξη':(D.meta.statuses||[])[0]||'';
   s.innerHTML=`<h3>＋ Νέα εργασία από το πεδίο</h3>
-    <label>Θέση</label><div class="seg"><button data-src="gps" class="on">📍 Εδώ που είμαι</button><button data-src="map">🗺 Κέντρο χάρτη</button><button data-src="kaek">▦ Με ΚΑΕΚ</button></div>
+    <label>Θέση</label><div class="seg"><button data-src="gps" class="on">📍 Εδώ που είμαι</button><button data-src="map">🗺 Κέντρο χάρτη</button>${canNewFull()?'<button data-src="kaek">▦ Με ΚΑΕΚ</button>':''}</div>
     <div class="gps" id="nwPos" style="padding:8px 12px"></div>
-    <label>ΚΑΕΚ${''}</label><div style="display:flex;gap:6px"><input id="nK" inputmode="numeric" style="flex:1;font-family:monospace" placeholder="προαιρετικό"><button type="button" id="nKf" class="ib" style="background:#eef5ff;color:#0b4a9c;margin-bottom:9px;white-space:nowrap">▦ Εύρεση</button></div>
+    <div${canNewFull()?'':' hidden'}><label>ΚΑΕΚ</label><div style="display:flex;gap:6px"><input id="nK" inputmode="numeric" style="flex:1;font-family:monospace" placeholder="προαιρετικό"><button type="button" id="nKf" class="ib" style="background:#eef5ff;color:#0b4a9c;margin-bottom:9px;white-space:nowrap">▦ Εύρεση</button></div></div>
     <label>Τίτλος</label><input id="nT" placeholder="π.χ. Χωράφι Παπαδόπουλου">
     <label>Πελάτης</label><input id="nC" list="nCl" autocomplete="off"><datalist id="nCl">${[...new Set(D.jobs.map(j=>j.client).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     <label>Τηλέφωνο</label><input id="nP" type="tel" inputmode="tel">
-    <label>Email ιδιοκτήτη</label><input id="nE" type="email" inputmode="email" autocapitalize="off">
+    <div${canNewFull()?'':' hidden'}><label>Email ιδιοκτήτη</label><input id="nE" type="email" inputmode="email" autocapitalize="off">
     <label>Διεύθυνση / θέση</label><input id="nA">
-    <label>Αμοιβή (€)</label><input id="nF" inputmode="decimal">
+    <label>Αμοιβή (€)</label><input id="nF" inputmode="decimal"></div>
     <label>Είδος</label><select id="nY">${(D.meta.types||[]).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
     <label>Κατάσταση</label><select id="nS">${(D.meta.statuses||[]).map(t=>`<option${t===st?' selected':''}>${esc(t)}</option>`).join('')}</select>
     <label>📅 Ραντεβού πεδίου (προαιρετικά)</label><input id="nV" type="datetime-local">
-    ${isPro()?'<label>⏰ Προθεσμία (προαιρετικά)</label><input id="nDl" type="date"><input id="nDn" placeholder="για τι; π.χ. κατάθεση στο Κτηματολόγιο">':''}
+    ${isPro()&&canNewFull()?'<label>⏰ Προθεσμία (προαιρετικά)</label><input id="nDl" type="date"><input id="nDn" placeholder="για τι; π.χ. κατάθεση στο Κτηματολόγιο">':''}
     <label>Σημείωση</label><textarea id="nN" style="min-height:70px"></textarea>
     <div class="bt"><button class="no">Άκυρο</button><button class="ok" id="eOk">Αποθήκευση</button></div>`;
   let KF=null;   // ο ΚΑΕΚ που βρέθηκε: {kaek, x, y, area}
