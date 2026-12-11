@@ -81,5 +81,35 @@
     };
     return out;
   }
-  window.SmartQ = { parse, norm, stem };
+  /* Συντεταγμένες στην αναζήτηση: ΕΓΣΑ87 «476012.35 4204018.20» (και με κόμμα δεκαδικών, και «Σ1 x y»),
+     WGS84 «39.1975, 20.8845» (και ανάποδα), μοίρες-λεπτά-δεύτερα «39°11'51"N 20°53'04"E».
+     → {egsa:[x,y]} ή {ll:[lat,lon]} ή null */
+  function coord(s) {
+    s = String(s || '').trim();
+    if (!s) return null;
+    const dms = s.match(/(\d{1,3})\s*[°º:\s]\s*(\d{1,2})\s*['′:\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″]?\s*([NSΒΝnsβν])?[\s,;]+(\d{1,3})\s*[°º:\s]\s*(\d{1,2})\s*['′:\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″]?\s*([EWΑΔewαδ])?/);
+    const fix = v => parseFloat(String(v).replace(',', '.'));
+    if (dms && /[°º'′"″]/.test(s)) {
+      let a = +dms[1] + +dms[2] / 60 + fix(dms[3]) / 3600, b = +dms[5] + +dms[6] / 60 + fix(dms[7]) / 3600;
+      if (/[SΝsν]/.test(dms[4] || '')) a = -a;
+      if (/[WΔwδ]/.test(dms[8] || '')) b = -b;
+      return wgs(a, b);
+    }
+    let t = s.split(/[\s;]+/).map(x => x.replace(/^,+|,+$/g, '')).filter(Boolean);
+    if (t.length === 1 && (t[0].match(/,/g) || []).length === 1) t = t[0].split(',');
+    t = t.filter(x => /^-?\d+(?:[.,]\d+)?$/.test(x));
+    if (t.length < 2 || t.length > 3) return null;
+    const [a, b] = t.slice(-2).map(fix);
+    if (!isFinite(a) || !isFinite(b)) return null;
+    if (a > 100000 && a < 1100000 && b > 3800000 && b < 4700000) return { egsa: [a, b] };
+    if (b > 100000 && b < 1100000 && a > 3800000 && a < 4700000) return { egsa: [b, a] };
+    return wgs(a, b);
+  }
+  function wgs(a, b) {
+    if (a >= 34 && a <= 42.5 && b >= 19 && b <= 30) return { ll: [a, b] };
+    if (b >= 34 && b <= 42.5 && a >= 19 && a <= 30) return { ll: [b, a] };
+    return null;
+  }
+  const isKaek = s => /^[0-9]{9,12}(?:\/[0-9]+){0,2}$/.test(String(s || '').trim().replace(/\s+/g, ''));
+  window.SmartQ = { parse, norm, stem, coord, isKaek };
 })();
