@@ -13,6 +13,11 @@
   }
   const words = s => norm(s).split(/[^0-9a-zα-ω]+/).filter(Boolean);
   const near = (a, b) => a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)) && Math.min(a.length, b.length) >= 5 || (a === b && a.length >= 3);
+  // συντομογραφίες/συνώνυμα ειδών: «ΔΓΜ», «κατάτμηση», «χάραξη», «ΗΤΚ», «επιμέτρηση»…
+  const SYN = { 'δγμ': 'Διάγραμμα Γεωμετρικών Μεταβολών', 'κατατμησ': 'Διάγραμμα Γεωμετρικών Μεταβολών', 'συνενωσ': 'Διάγραμμα Γεωμετρικών Μεταβολών',
+    'χαραξ': 'Οριοθέτηση – Χάραξη', 'ητκ': 'ΗΤΚ', 'ταυτοτητ': 'ΗΤΚ', 'επιμετρ': 'Ογκομέτρηση – Επιμέτρηση', 'ογκομετρ': 'Ογκομέτρηση – Επιμέτρηση',
+    'ογκ': 'Ογκομέτρηση – Επιμέτρηση', 'μηκοτομ': 'Υψομετρία – Μηκοτομές – Διατομές', 'διατομ': 'Υψομετρία – Μηκοτομές – Διατομές',
+    'υψομετρ': 'Υψομετρία – Μηκοτομές – Διατομές', 'πραγματογν': 'Πραγματογνωμοσύνη', 'τοπογραφικ': 'Τοπογραφικό Διάγραμμα' };
   const DEBT = ['ανεξοφλ', 'χρωστ', 'οφειλ', 'απληρ', 'απλήρ'];
   const PAID = ['εξοφλημ', 'πληρωμεν', 'εξοφληθ'];
   const PHRASES = [[/σε εξελιξη/g, 'εξελιξη'], [/δεν (εχουν )?πληρω\w*/g, 'ανεξοφλητα'], [/χωρις πληρωμη/g, 'ανεξοφλητα']];
@@ -36,7 +41,7 @@
     (jobs || []).forEach(j => ['ota', 'dimos', 'nomos'].forEach(f => words(j[f]).forEach(w => {
       if (w.length >= 4) { const s = stem(w); if (!places.has(s)) places.set(s, j[f]) }
     })));
-    const years = [], typeSet = new Set(), statusSet = new Set(), placeStems = [], placeNames = [], rest = [];
+    const years = [], typeSets = [], statusSet = new Set(), placeStems = [], placeNames = [], rest = [];
     let debt = false, paid = false, relYear = false;
     for (const tok of q.split(/[\s,;]+/).filter(Boolean)) {
       const st = stem(tok);
@@ -47,12 +52,20 @@
       if (PAID.some(d => tok.startsWith(norm(d)))) { paid = true; continue }
       const si = sStem.map((ws, i) => ws.some(w => near(w, st)) ? i : -1).filter(i => i >= 0);
       if (st.length >= 5 && si.length) { si.forEach(i => statusSet.add(statuses[i])); continue }
+      const syn = Object.keys(SYN).find(k => tok.startsWith(k));
+      if (syn) { const t = types.find(x => norm(x) === norm(SYN[syn])); if (t) { typeSets.push(new Set([t])); continue } }
       const ti = tStem.map((ws, i) => ws.some(w => near(w, st)) ? i : -1).filter(i => i >= 0);
-      if (st.length >= 5 && ti.length) { ti.forEach(i => typeSet.add(types[i])); continue }
+      if (st.length >= 5 && ti.length) { typeSets.push(new Set(ti.map(i => types[i]))); continue }
       // περιοχή: η λέξη πρέπει να είναι αρχή του ονόματος (όχι το αντίθετο) και να μην είναι όνομα πελάτη
       const pm = st.length >= 4 && !isPerson(tok) ? [...places.keys()].filter(p => p.startsWith(st) || st === p) : [];
       if (pm.length) { placeStems.push(pm); placeNames.push(places.get(pm[0])); continue }
       rest.push(tok);
+    }
+    // πολλές λέξεις είδους («διορθώσεις κτηματολογίου»): το είδος που ταιριάζει σε όλες· αλλιώς όλα όσα βρέθηκαν
+    let typeSet = new Set();
+    if (typeSets.length) {
+      const inter = [...typeSets[0]].filter(t => typeSets.every(ts => ts.has(t)));
+      typeSet = new Set(inter.length ? inter : typeSets.flatMap(ts => [...ts]));
     }
     const lab = [];
     if (typeSet.size) lab.push('Είδος: ' + [...typeSet].join(' ή '));
