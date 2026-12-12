@@ -56,6 +56,15 @@ nav button.on{color:var(--blue);font-weight:600}
 .row:last-child{border-bottom:0}
 .row span{color:var(--mute);flex:none}
 .row b{font-weight:500;text-align:right;word-break:break-word}
+.card.sel{background:#e8f1fd;box-shadow:0 0 0 2px var(--blue) inset}.card.sel .t::before{content:'✓ ';color:var(--blue)}
+body.selmode .card[data-j]{-webkit-user-select:none;user-select:none}
+.card[data-j]{-webkit-touch-callout:none}
+#bulk{position:fixed;left:0;right:0;z-index:1100;bottom:calc(var(--nav) + env(safe-area-inset-bottom));background:#0b4a9c;color:#fff;display:none;padding:8px 10px;gap:6px;flex-wrap:wrap;align-items:center;box-shadow:0 -2px 8px rgba(0,0,0,.15)}
+#bulk.on{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#bulk .bh{grid-column:1/-1;display:flex;align-items:center;gap:6px}#bulk b{flex:1;font-size:13.5px}
+#bulk button{min-width:0;padding:10px 2px;border-radius:10px;border:0;background:#fff;color:#0b4a9c;font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bulk button:disabled{opacity:.55}#bulk button.x{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);padding:6px 11px}
+body.selmode #main{padding-bottom:120px}
+.selbtn{display:block;margin-top:6px;color:var(--blue);font-weight:600}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .acts a,.acts button{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px;border-radius:12px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:15px;font-weight:500}
 .acts .pri{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -143,6 +152,7 @@ nav button.on{color:var(--blue);font-weight:600}
   <button data-v="vDebt"><i>💶</i>Οφειλές</button>
   <button data-v="vStat"><i>📊</i>Στατιστικά</button>
 </nav>
+<div id="bulk"><div class="bh"><b id="bkN"></b><button class="x" data-bk="all" title="Επιλογή όλων όσων φαίνονται">☑ Όλες</button><button class="x" data-bk="off">✕</button></div><button data-bk="status">Κατάσταση</button><button data-bk="type">Είδος</button><button data-bk="date">Ημερομ.</button><button data-bk="client">Πελάτης</button></div>
 <div id="ed"><div class="sh" id="eds"></div></div><div id="mt"></div>
 <div id="det"><div class="dh"><button class="ib" id="back">‹ Πίσω</button><b id="dt"></b></div><div class="db" id="db"></div></div>
 <script>window.TM_HOSTED=true;window.TM_DBX_KEY="65ogpl1ubkxorlq";</script>
@@ -158,6 +168,7 @@ const fmt=(n,d=0)=>(n==null||n===''||isNaN(n))?'–':Number(n).toLocaleString('e
 const dmy=s=>s&&/^\d{4}-\d\d-\d\d$/.test(s)?s.split('-').reverse().join('/'):(s||'');
 const COLORS=['#00e5ff','#39ff6a','#ff3b3b','#ff9f1c','#facc15','#ff4fd8','#a3e635','#b388ff','#f472b6','#4d9fff','#10b981','#e5e7eb'];   // ίδια με τα είδη του υπολογιστή (αν λείπουν τα χρώματα από τα στοιχεία)
 let D={jobs:[],clients:[],meta:{types:[],statuses:[]}},STAMP='',CL=new Map();
+let SEL=null,LASTL=[],lpT=null,lpDone=0,lpXY=null;   // ☑ επιλογή πολλών εργασιών
 const typeColor=t=>{const c=D.meta.type_colors&&D.meta.type_colors[t];if(c)return c;const i=(D.meta.types||[]).indexOf(t);return i>=0?COLORS[i%COLORS.length]:'#495057'};
 const isPt=j=>(!j.rings||!j.rings.length)&&!!j.center;
 const paidOf=j=>(j.payments||[]).reduce((s,p)=>s+(+p.amount||0),0);
@@ -204,9 +215,10 @@ async function dbxData(force){if(!force&&Date.now()-dbxLast<90000&&SRC==='dbx')r
   if(r.status===409)throw new Error('Δεν βρέθηκε το αντίγραφο στο Dropbox ('+DBX.dir+'/kinito). Άνοιξε μία φορά το TopoManager στον υπολογιστή.');
   if(!r.ok){let t='';try{t=(await r.text()).slice(0,240)}catch(e){}throw new Error('Dropbox '+r.status+(t?' · '+t:''))}
   dbxLast=Date.now();return r.json()}
-const NEWOPS=['time','timer'];   // αλλαγές που μόνο οι νέες εκδόσεις καταλαβαίνουν: ξεχωριστός φάκελος (οι παλιές δεν τις βλέπουν/σβήνουν)
+// αλλαγές που μόνο οι νέες εκδόσεις καταλαβαίνουν: ξεχωριστός φάκελος στο Dropbox (οι παλιές δεν τις βλέπουν/σβήνουν)
+const OPCAP={time:'time',timer:'time',client:'client'},OPDIR={time:'v2/',timer:'v2/',client:'v3/'};
 async function dbxSend(c){const r=await dbxCall('https://content.dropboxapi.com/2/files/upload',
-    {path:DBX.dir+'/kinito/'+(NEWOPS.includes(c.op)?'v2/':'')+c.id+'.json',mode:'add',autorename:false,mute:true},new Blob([JSON.stringify(c)]),30000);
+    {path:DBX.dir+'/kinito/'+(OPDIR[c.op]||'')+c.id+'.json',mode:'add',autorename:false,mute:true},new Blob([JSON.stringify(c)]),30000);
   return r.ok||r.status===409}       // 409: υπάρχει ήδη (στάλθηκε πριν) → εντάξει
 /* αλλαγές που πήγαν στο Dropbox και περιμένουν να τις περάσει ένας υπολογιστής */
 const SENT=()=>{try{return JSON.parse(localStorage.getItem('tmm_sent')||'[]')}catch(e){return[]}};
@@ -277,6 +289,7 @@ async function loadData(force){const my=++LSEQ;
   dbxBtn();offline(!fresh);applyQ();klirBtn();
   $('#upd')&&($('#upd').textContent=updText());
   STAMP=D.stamp;CL=new Map((D.clients||[]).map(c=>[c.key||ckey(c.name),c]));
+  {const done=new Set(D.applied||[]);Q().concat(SENT()).filter(c=>c.op==='client'&&!done.has(c.id)).forEach(applyClient)}
   D.jobs.forEach(j=>{const c=card(j.client);
     j._s=norm([j.title,j.client,j.main_kaek,j.ota,j.dimos,j.nomos,(j.klir||[]).map(o=>'τεμ '+o.a+' '+(o.d||'')).join(' '),j.address,j.descr,j.notes,j.type,c.afm,c.address,(j.kaek||[]).map(k=>k.kaek).join(' ')].join(' '));
     j._d=digits([j.phone,c.phone,c.afm,j.main_kaek].join(' '))});
@@ -298,12 +311,12 @@ function filtered(){const q=norm($('#q').value.trim()),qd=/^[\d\s]{3,}$/.test($(
   const h=$('#qHint');if(h){if(sq&&sq.smart){h.textContent='🔎 '+sq.label.join(' · ');h.style.display=''}else h.style.display='none'}
   return D.jobs.filter(j=>(!y||(j.date||'').startsWith(y))&&(!s||j.status===s)&&(!q||q.split(/\s+/).every(w=>j._s.includes(w))||(qd&&j._d.includes(qd))||(sq&&sq.smart&&sq.test(j))))}
 function jobCard(j){const b=balOf(j);
-  return `<div class="card" data-j="${j.id}" style="border-left-color:${typeColor(j.type)}"><div class="t">${esc(j.title||'(χωρίς τίτλο)')}</div>
+  return `<div class="card${SEL&&SEL.has(j.id)?' sel':''}" data-j="${j.id}" style="border-left-color:${typeColor(j.type)}"><div class="t">${esc(j.title||'(χωρίς τίτλο)')}</div>
     <div class="m">${esc([dmy(j.date),j.client,j.ota,j.dimos&&'Δ. '+j.dimos].filter(Boolean).join(' · '))}</div>
     <div class="pills"><span class="pill">${esc(j.type||'')}</span><span class="pill">${esc(j.status||'')}</span>${j._pend?`<span class="pend">⏳ ${j._pend}</span>`:''}${j.main_kaek?`<span class="pill k">${esc(j.main_kaek)}</span>`:''}
     ${isPt(j)?'<span class="pill">📍 σημείο</span>':j.area?`<span class="pill">${fmt(j.area)} m²</span>`:''}${b?`<span class="pill owe">χρωστά ${fmt(b,2)} €</span>`:''}${vPill(j)}${dPill(j)}</div></div>`}
-function render(){const L_=filtered();
-  $('#vList').innerHTML=`<div class="cnt">${L_.length} από ${D.jobs.length} εργασίες <span id="upd" style="float:right">${updText()}</span></div>`+(L_.length?L_.slice(0,300).map(jobCard).join('')+(L_.length>300?`<div class="empty" style="padding:14px">… και ${L_.length-300} ακόμη · γράψε στην αναζήτηση για να τις βρεις</div>`:''):'<div class="empty">Δεν βρέθηκαν εργασίες.</div>')
+function render(){const L_=filtered();if(SEL){selPrune();selBar()}
+  LASTL=L_;$('#vList').innerHTML=`<div class="cnt">${L_.length} από ${D.jobs.length} εργασίες <span id="upd" style="float:right">${updText()}</span>${canBulk()&&L_.length?`<a class="selbtn" id="selGo">${SEL?'✕ Τέλος επιλογής':'☑ Επιλογή πολλών (ή παρατεταμένο πάτημα σε εργασία)'}</a>`:''}</div>`+(L_.length?L_.slice(0,300).map(jobCard).join('')+(L_.length>300?`<div class="empty" style="padding:14px">… και ${L_.length-300} ακόμη · γράψε στην αναζήτηση για να τις βρεις</div>`:''):'<div class="empty">Δεν βρέθηκαν εργασίες.</div>')
     +`<div style="text-align:center;color:var(--mute);font-size:12px;padding:14px 0 18px"><i>TopoManager ${esc(D.meta.version||'')} · ${esc(D.meta.creator||'Δημιουργήθηκε από την ομάδα TOPOmap.gr')}</i></div>`;
   renderClients();renderDebts();renderPlan();renderStats();
   if($('#vMap').classList.contains('on'))drawMap();else mapDirty=true}
@@ -343,8 +356,50 @@ function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggl
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   $('#main').scrollTop=0;if(v==='vMap'){setTimeout(()=>{map.invalidateSize();if(mapDirty){mapDirty=false;drawMap()}if(!fitted)fitAll()},50)}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-$('#main').addEventListener('click',e=>{const j=e.target.closest('[data-j]');if(j){openJob(+j.dataset.j);return}
+$('#main').addEventListener('click',e=>{if(e.target.id==='selGo'){SEL?selOff():selOn();return}
+  const j=e.target.closest('[data-j]');
+  if(j){if(lpDone&&Date.now()-lpDone<800){lpDone=0;return}lpDone=0;if(SEL&&j.closest('#vList')){selToggle(+j.dataset.j);return}openJob(+j.dataset.j);return}
   const c=e.target.closest('[data-c]');if(c)openClient(c.dataset.c)});
+/* ---- ☑ Επιλογή πολλών εργασιών (παρατεταμένο πάτημα ή «☑ Επιλογή») και μαζικές αλλαγές ---- */
+const canBulk=()=>canEdit();
+function selOn(id){if(!canBulk())return;SEL=new Set(id&&!isTmp(id)?[id]:[]);document.body.classList.add('selmode');render();selBar()}
+function selOff(){SEL=null;document.body.classList.remove('selmode');$('#bulk').classList.remove('on');render()}
+const isTmp=id=>{const j=D.jobs.find(x=>x.id===id);return !j||!!j._tmp};   // μόνο στο κινητό (δεν έφτασε ακόμη στον υπολογιστή): όχι μαζικές
+function selPrune(){if(SEL)for(const id of [...SEL])if(isTmp(id))SEL.delete(id)}
+function selToggle(id){if(isTmp(id)){mtoast('Η εργασία δεν έχει φτάσει ακόμη στον υπολογιστή · άλλαξέ την όταν περαστεί',3500);return}SEL.has(id)?SEL.delete(id):SEL.add(id);const el=document.querySelector(`#vList [data-j="${id}"]`);if(el)el.classList.toggle('sel',SEL.has(id));selBar()}
+function selBar(){const n=SEL?SEL.size:0;$('#bulk').classList.toggle('on',!!SEL);$('#bkN').textContent=n?`${n} ${n===1?'επιλεγμένη εργασία':'επιλεγμένες εργασίες'}`:'Πατήστε τις εργασίες που θέλετε';
+  $('#bulk').querySelectorAll('button:not(.x)').forEach(b=>b.disabled=!n)}
+$('#vList').addEventListener('touchstart',e=>{lpDone=0;const j=e.target.closest('[data-j]');if(!j||!canBulk()||isTmp(+j.dataset.j))return;const t=e.touches[0];lpXY=[t.clientX,t.clientY];
+  lpT=setTimeout(()=>{lpT=null;lpDone=Date.now();if(navigator.vibrate)navigator.vibrate(30);if(!SEL)selOn(+j.dataset.j);else selToggle(+j.dataset.j)},550)},{passive:true});
+$('#vList').addEventListener('touchmove',e=>{if(!lpT)return;const t=e.touches[0];if(Math.hypot(t.clientX-lpXY[0],t.clientY-lpXY[1])>10){clearTimeout(lpT);lpT=null}},{passive:true});
+for(const ev of ['touchend','touchcancel'])$('#vList').addEventListener(ev,()=>{if(lpT){clearTimeout(lpT);lpT=null}});
+$('#vList').addEventListener('contextmenu',e=>{if(e.target.closest('[data-j]')&&canBulk())e.preventDefault()});
+$('#bulk').onclick=e=>{const b=e.target.closest('[data-bk]');if(!b)return;const k=b.dataset.bk;
+  if(k==='off')return selOff();
+  if(k==='all'){const ids=LASTL.slice(0,300).filter(j=>!j._tmp).map(j=>j.id);const all=ids.every(id=>SEL.has(id));ids.forEach(id=>all?SEL.delete(id):SEL.add(id));render();selBar();return}
+  if(!SEL.size)return;bulkSheet(k)};
+function bulkSheet(k){selPrune();const s=$('#eds'),js=D.jobs.filter(j=>SEL.has(j.id)&&!j._tmp),n=js.length;if(!n){selBar();return}
+  const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  const lab={status:'Κατάσταση',type:'Είδος',date:'Ημερομηνία',client:'Πελάτης'}[k];
+  let body;
+  if(k==='status'||k==='type'){const arr=k==='status'?(D.meta.statuses||[]):(D.meta.types||[]);
+    body=arr.map(x=>`<button class="opt" data-v="${esc(x)}">${esc(x)}</button>`).join('')}
+  else if(k==='date')body=`<input id="bkV" type="date" value="${today}">`;
+  else body=`<input id="bkV" list="bkCl" autocomplete="off" placeholder="Όνομα πελάτη"><datalist id="bkCl">${[...new Set(D.jobs.map(x=>x.client).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`;
+  s.innerHTML=`<h3>${lab} · ${n} ${n===1?'εργασία':'εργασίες'}</h3>${body}<div class="bt"><button class="no">Άκυρο</button>${k==='date'||k==='client'?'<button class="ok" id="bkOk">Εφαρμογή</button>':''}</div>`;
+  const go=v=>{v=String(v||'').trim();if(!v)return;
+    const todo=js.filter(j=>String(j[k]||'')!==v);
+    if(!todo.length){closeEd();return mtoast('Όλες οι επιλεγμένες έχουν ήδη '+lab.toLowerCase()+' «'+v+'»')}
+    if(!confirm(`${lab} «${v}» σε ${todo.length} ${todo.length===1?'εργασία':'εργασίες'};`))return;
+    addChanges(todo.map(j=>({job:j.id,op:'edit',fields:{[k]:v},base:{[k]:j[k]==null?'':j[k]}})));closeEd();selOff()};
+  s.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
+  if($('#bkOk'))$('#bkOk').onclick=()=>{const v=$('#bkV').value;if(!String(v).trim())return $('#bkV').focus();go(v)};
+  s.querySelector('.no').onclick=closeEd;$('#ed').classList.add('on')}
+/* πολλές αλλαγές μαζί (μαζικές / καρτέλα πελάτη): αποθήκευση στο κινητό και μία αποστολή */
+function addChanges(list){const now=Date.now();const cs=list.map((c,i)=>Object.assign({id:uid(),at:now+i},c));saveQ(Q().concat(cs));
+  cs.forEach(c=>{if(c.op==='client')applyClient(c);else{const j=D.jobs.find(x=>x.id===c.job);if(j)applyOne(j,c)}});render();
+  mtoast('⏳ '+(cs.length===1?'Η αλλαγή αποθηκεύτηκε':cs.length+' αλλαγές αποθηκεύτηκαν')+' στο κινητό · στέλνονται…',2500);
+  flushQ().then(ok=>{if(ok===true)loadData().catch(()=>{});else if(!ok)mtoast('📴 Κανένας υπολογιστής ανοιχτός · οι αλλαγές θα σταλούν μόλις ανοίξει ένας',5000)})}
 let tq;$('#q').oninput=()=>{clearTimeout(tq);tq=setTimeout(()=>{fitted=false;render()},200)};
 /* 📍 Συντεταγμένες (π.χ. 232310.293,4335678.100 ή 39.1975,20.8845) ή ΚΑΕΚ στην αναζήτηση + Enter → στον χάρτη */
 const sD=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;let t=L2?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)};
@@ -416,12 +471,28 @@ function openJob(id){const j=D.jobs.find(x=>x.id===id);if(!j)return;const c=card
 function openClient(name){const c=card(name);const js=D.jobs.filter(j=>ckey(j.client)===ckey(name));
   const phone=c.phone||(js.find(j=>j.phone)||{}).phone,email=c.email||(js.find(j=>j.email)||{}).email;
   const bal=js.reduce((s,j)=>s+balOf(j),0);
-  openSheet(name,`<div class="acts">${phone?`<a class="pri" href="tel:${esc(digits(phone))}">📞 Κλήση</a>`:''}${email?`<a href="mailto:${esc(email)}">✉ Email</a>`:''}</div>
+  openSheet(name,`<div class="acts">${phone?`<a class="pri" href="tel:${esc(digits(phone))}">📞 Κλήση</a>`:''}${email?`<a href="mailto:${esc(email)}">✉ Email</a>`:''}${canClient()?`<button id="cEd">✎ Επεξεργασία</button>`:''}</div>
     <div class="box">${row('ΑΦΜ',esc(c.afm))}${row('Τηλέφωνο',esc(phone))}${row('Email',esc(email))}${row('Διεύθυνση',esc(c.address))}
       ${bal?row('Χρωστά',`<span style="color:var(--red);font-weight:600">${fmt(bal,2)} €</span>`):''}</div>
     ${c.notes?`<div class="box"><div class="note">${esc(c.notes)}</div></div>`:''}
     <div class="sec">Εργασίες · ${js.length}</div>${js.map(jobCard).join('')}`);
-  $('#db').onclick=e=>{const j=e.target.closest('[data-j]');if(j){history.back();setTimeout(()=>openJob(+j.dataset.j),60)}}}
+  $('#db').onclick=e=>{if(e.target.id==='cEd')return clientEdit(name,{phone,email});const j=e.target.closest('[data-j]');if(j){history.back();setTimeout(()=>openJob(+j.dataset.j),60)}}}
+const canClient=()=>((D.meta&&D.meta.caps)||[]).includes('client');
+/* ✎ καρτέλα πελάτη από το κινητό (ο υπολογιστής πρέπει να την υποστηρίζει: caps «client») */
+function clientEdit(name,fb){const c=card(name),s=$('#eds');const F=[['afm','ΑΦΜ','numeric'],['phone','Τηλέφωνο','tel'],['email','Email','email'],['address','Διεύθυνση','text']];
+  const val=k=>c[k]||(k==='phone'||k==='email'?fb[k]||'':'');
+  s.innerHTML=`<h3>✎ ${esc(name)}</h3>`+F.map(([k,l,t])=>`<label>${l}</label><input id="cf_${k}" ${t==='numeric'?'inputmode="numeric"':t==='text'?'':`type="${t}"`} value="${esc(val(k))}">`).join('')+
+    `<label>Σημειώσεις</label><textarea id="cf_notes">${esc(c.notes||'')}</textarea><div class="bt"><button class="no">Άκυρο</button><button class="ok" id="cfOk">Αποθήκευση</button></div>`;
+  s.querySelector('.no').onclick=closeEd;
+  $('#cfOk').onclick=()=>{const fields={},base={};
+    for(const k of ['afm','phone','email','address','notes']){const v=$('#cf_'+k).value.trim(),shown=(k==='notes'?c.notes||'':val(k)).trim();
+      if(v!==shown){fields[k]=v;base[k]=c[k]||''}}   // μόνο ό,τι άλλαξε ο χρήστης (όχι τα προσυμπληρωμένα από την εργασία)
+    if(fields.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fields.email))return alert('Το email δεν φαίνεται σωστό.');
+    if(fields.afm&&!/^\d{9}$/.test(fields.afm)&&!confirm('Ο ΑΦΜ δεν έχει 9 ψηφία. Να αποθηκευτεί έτσι;'))return;
+    if(!Object.keys(fields).length){closeEd();return mtoast('Καμία αλλαγή')}
+    closeEd();history.back();addChanges([{job:0,op:'client',name,fields,base}]);setTimeout(()=>openClient(name),120)};
+  $('#ed').classList.add('on')}
+function applyClient(c){const k=ckey(c.name);const o=Object.assign({key:k,name:c.name},CL.get(k)||{},c.fields||{});CL.set(k,o)}
 
 /* ---- αλλαγές από το πεδίο: μένουν στο κινητό μέχρι να βρεθεί ανοιχτός υπολογιστής ---- */
 const Q=()=>{try{return JSON.parse(localStorage.getItem('tmm_q')||'[]')}catch(e){return[]}};
@@ -446,7 +517,7 @@ function newJobOf(c){return{id:c.job,title:c.title,client:c.client,phone:c.phone
 function applyQ(){D.jobs=D.jobs.filter(j=>!j._tmp);D.jobs.forEach(j=>delete j._pend);
   const done=new Set(D.applied||[]),wk=Date.now()-30*864e5;
   const sent=SENT().filter(c=>!done.has(c.id)&&c._sent>wk);saveSent(sent);   // όσες πέρασε ήδη ένας υπολογιστής φεύγουν
-  Q().concat(sent).forEach(c=>{if(c.op==='new'){D.jobs.unshift(newJobOf(c));return}const j=D.jobs.find(x=>x.id===c.job);if(j)applyOne(j,c)});pendBar()}
+  Q().concat(sent).forEach(c=>{if(c.op==='client')return;if(c.op==='new'){D.jobs.unshift(newJobOf(c));return}const j=D.jobs.find(x=>x.id===c.job);if(j)applyOne(j,c)});pendBar()}
 function pendBar(){const n=Q().length+SENT().length;let b=$('#pendb');
   if(!n){if(b){b.remove();layout()}return}
   if(!b){b=document.createElement('div');b.id='pendb';b.style.cssText='background:#e8f1fd;color:#0b4a9c;font-size:12.5px;padding:6px 10px;margin-top:8px;border-radius:8px';$('header').appendChild(b)}
@@ -458,7 +529,8 @@ function flushQ(){if(flushing)return flushing;const q=Q();if(!q.length)return Pr
     const hosts=(HOSTED?[]:['']).concat(JSON.parse(localStorage.getItem('tmm_hosts')||'[]').filter(h=>h&&h!==location.origin));
     for(const h of hosts){let r;
       // σε άλλον υπολογιστή (ίσως παλιά έκδοση) δεν στέλνουμε χρόνο εργασίας: πάει στον δικό μας ή στο Dropbox
-      const qq=h||!canTime()?q.filter(c=>!NEWOPS.includes(c.op)):q;if(!qq.length)continue;const body=JSON.stringify({changes:qq});
+      const caps=(D.meta&&D.meta.caps)||[],qq=q.filter(c=>!OPCAP[c.op]||(h===HOST&&caps.includes(OPCAP[c.op])));if(!qq.length)continue;   /* caps = του υπολογιστή που έδωσε τα στοιχεία */
+     const body=JSON.stringify({changes:qq});
       try{r=await fetchT(h+'/api/changes',{method:'POST',body,mode:h?'cors':'same-origin',headers:{'Content-Type':'application/json','X-TM-Key':key}},30000)}
       catch(e){if(e.name==='AbortError')break;continue}   // άργησε: ίσως εφαρμόστηκε· ξανά αργότερα στον ίδιο, όχι διπλά σε άλλον
       if(!r.ok)continue;let res;try{res=(await r.json()).results||[]}catch(e){continue}

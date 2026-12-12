@@ -1,7 +1,7 @@
 /* TopoManager στο κινητό — service worker.
    Κρατά μέσα στο κινητό τη σελίδα, τα δεδομένα και τα κομμάτια χάρτη που έχεις δει,
    ώστε να ανοίγει και όταν ο υπολογιστής του γραφείου είναι κλειστός ή δεν έχεις σήμα. */
-const SHELL = 'tm-shell-v20', DATA = 'tm-data', TILES = 'tm-tiles';
+const SHELL = 'tm-shell-v21', DATA = 'tm-data', TILES = 'tm-tiles';
 // BASE: «/» όταν τη σελίδα τη δίνει ο υπολογιστής, «/manager/» όταν είναι στο site (topomap.gr/manager/)
 const BASE = new URL(self.registration.scope).pathname;
 const SHELL_FILES = ['', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/proj4.js', 'vendor/smartq.js', 'logo.png',
