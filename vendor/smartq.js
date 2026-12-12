@@ -16,7 +16,7 @@
   // συντομογραφίες/συνώνυμα ειδών: «ΔΓΜ», «κατάτμηση», «χάραξη», «ΗΤΚ», «επιμέτρηση»…
   const SYN = { 'δγμ': 'Διάγραμμα Γεωμετρικών Μεταβολών', 'κατατμησ': 'Διάγραμμα Γεωμετρικών Μεταβολών', 'συνενωσ': 'Διάγραμμα Γεωμετρικών Μεταβολών',
     'χαραξ': 'Οριοθέτηση – Χάραξη', 'ητκ': 'ΗΤΚ', 'ταυτοτητ': 'ΗΤΚ', 'επιμετρ': 'Ογκομέτρηση – Επιμέτρηση', 'ογκομετρ': 'Ογκομέτρηση – Επιμέτρηση',
-    'ογκ': 'Ογκομέτρηση – Επιμέτρηση', 'μηκοτομ': 'Υψομετρία – Μηκοτομές – Διατομές', 'διατομ': 'Υψομετρία – Μηκοτομές – Διατομές',
+'μηκοτομ': 'Υψομετρία – Μηκοτομές – Διατομές', 'διατομ': 'Υψομετρία – Μηκοτομές – Διατομές',
     'υψομετρ': 'Υψομετρία – Μηκοτομές – Διατομές', 'πραγματογν': 'Πραγματογνωμοσύνη', 'τοπογραφικ': 'Τοπογραφικό Διάγραμμα' };
   const DEBT = ['ανεξοφλ', 'χρωστ', 'οφειλ', 'απληρ', 'απλήρ'];
   const PAID = ['εξοφλημ', 'πληρωμεν', 'εξοφληθ'];
@@ -52,7 +52,7 @@
       if (PAID.some(d => tok.startsWith(norm(d)))) { paid = true; continue }
       const si = sStem.map((ws, i) => ws.some(w => near(w, st)) ? i : -1).filter(i => i >= 0);
       if (st.length >= 5 && si.length) { si.forEach(i => statusSet.add(statuses[i])); continue }
-      const syn = Object.keys(SYN).find(k => tok.startsWith(k));
+      const syn = isPerson(tok) ? null : Object.keys(SYN).find(k => tok.startsWith(k));
       if (syn) { const t = types.find(x => norm(x) === norm(SYN[syn])); if (t) { typeSets.push(new Set([t])); continue } }
       const ti = tStem.map((ws, i) => ws.some(w => near(w, st)) ? i : -1).filter(i => i >= 0);
       if (st.length >= 5 && ti.length) { typeSets.push(new Set(ti.map(i => types[i]))); continue }
@@ -100,29 +100,37 @@
   function coord(s) {
     s = String(s || '').trim();
     if (!s) return null;
-    const dms = s.match(/(\d{1,3})\s*[°º:\s]\s*(\d{1,2})\s*['′:\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″]?\s*([NSΒΝnsβν])?[\s,;]+(\d{1,3})\s*[°º:\s]\s*(\d{1,2})\s*['′:\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″]?\s*([EWΑΔewαδ])?/);
     const fix = v => parseFloat(String(v).replace(',', '.'));
-    if (dms && /[°º'′"″]/.test(s)) {
-      let a = +dms[1] + +dms[2] / 60 + fix(dms[3]) / 3600, b = +dms[5] + +dms[6] / 60 + fix(dms[7]) / 3600;
-      if (/[SΝsν]/.test(dms[4] || '')) a = -a;
-      if (/[WΔwδ]/.test(dms[8] || '')) b = -b;
-      return wgs(a, b);
+    // μοίρες-λεπτά-δεύτερα: μόνο για την Ελλάδα, άρα τα γράμματα ημισφαιρίου (N/E, Β/Α…) αγνοούνται· και με τη σειρά λ-φ
+    if (/[°º'′"″]/.test(s)) {
+      const n = s.replace(/[NSEWΒΝΑΔnsewβναδ]/g, ' ').match(/\d+(?:[.,]\d+)?/g) || [];
+      if (n.length !== 6) return null;
+      const d = n.map(fix), ok = d[1] < 60 && d[2] < 60 && d[4] < 60 && d[5] < 60;
+      return ok ? wgs(d[0] + d[1] / 60 + d[2] / 3600, d[3] + d[4] / 60 + d[5] / 3600) : null;
     }
     let t = s.split(/[\s;]+/).map(x => x.replace(/^,+|,+$/g, '')).filter(Boolean);
     if (t.length === 1 && (t[0].match(/,/g) || []).length === 1) t = t[0].split(',');
-    t = t.filter(x => /^-?\d+(?:[.,]\d+)?$/.test(x));
-    if (t.length < 2 || t.length > 3) return null;
-    const [a, b] = t.slice(-2).map(fix);
-    if (!isFinite(a) || !isFinite(b)) return null;
-    if (a > 100000 && a < 1100000 && b > 3800000 && b < 4700000) return { egsa: [a, b] };
-    if (b > 100000 && b < 1100000 && a > 3800000 && a < 4700000) return { egsa: [b, a] };
-    return wgs(a, b);
+    const num = x => /^-?\d+(?:[.,]\d+)?$/.test(x);
+    // επιτρέπεται το πολύ ΕΝΑ όνομα σημείου μπροστά (π.χ. «Σ1 x y» ή «12 x y h»)· λέξεις αλλού = απλή αναζήτηση κειμένου
+    if (t.length && !num(t[0])) t = t.slice(1);
+    if (t.length < 2 || t.length > 4 || !t.every(num)) return null;
+    const v = t.map(fix);
+    // ΕΓΣΑ87: οποιοδήποτε διαδοχικό ζεύγος x,y (ή y,x) μέσα στα όρια της Ελλάδας (π.χ. «α/α x y h»)
+    for (let k = 0; k + 1 < v.length; k++) {
+      const a = v[k], b = v[k + 1];
+      if (a > 100000 && a < 1100000 && b > 3800000 && b < 4700000) return { egsa: [a, b] };
+      if (b > 100000 && b < 1100000 && a > 3800000 && a < 4700000) return { egsa: [b, a] };
+    }
+    // WGS84: ακριβώς δύο αριθμοί με δεκαδικά (όχι «Ζηρός 39 20» ή ακέραιοι αριθμοί)
+    if (t.length === 2 && t.every(x => /[.,]\d/.test(x))) return wgs(v[0], v[1]);
+    return null;
   }
   function wgs(a, b) {
     if (a >= 34 && a <= 42.5 && b >= 19 && b <= 30) return { ll: [a, b] };
     if (b >= 34 && b <= 42.5 && a >= 19 && a <= 30) return { ll: [b, a] };
     return null;
   }
-  const isKaek = s => /^[0-9]{9,12}(?:\/[0-9]+){0,2}$/.test(String(s || '').trim().replace(/\s+/g, ''));
+  // ΚΑΕΚ: ακριβώς 12 ψηφία (και γραμμένο 5-2-5 με κενά)· όχι τηλέφωνα (10 ψηφία) ή ΑΦΜ (9 ψηφία)
+  const isKaek = s => { s = String(s || '').trim(); return /^\d{12}(?:\/\d+){0,2}$/.test(s) || /^\d{5}\s\d{2}\s\d{5}$/.test(s) };
   window.SmartQ = { parse, norm, stem, coord, isKaek };
 })();

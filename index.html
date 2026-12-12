@@ -156,7 +156,7 @@ const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 const ckey=s=>norm(s).replace(/\s+/g,' ').trim();
 const fmt=(n,d=0)=>(n==null||n===''||isNaN(n))?'–':Number(n).toLocaleString('el-GR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const dmy=s=>s&&/^\d{4}-\d\d-\d\d$/.test(s)?s.split('-').reverse().join('/'):(s||'');
-const COLORS=['#00e5ff','#ff4fd8','#39ff6a','#ff9f1c','#b388ff','#ff3b3b','#4d9fff','#e5e7eb'];
+const COLORS=['#00e5ff','#39ff6a','#ff3b3b','#ff9f1c','#facc15','#ff4fd8','#a3e635','#b388ff','#f472b6','#4d9fff','#10b981','#e5e7eb'];   // ίδια με τα είδη του υπολογιστή (αν λείπουν τα χρώματα από τα στοιχεία)
 let D={jobs:[],clients:[],meta:{types:[],statuses:[]}},STAMP='',CL=new Map();
 const typeColor=t=>{const c=D.meta.type_colors&&D.meta.type_colors[t];if(c)return c;const i=(D.meta.types||[]).indexOf(t);return i>=0?COLORS[i%COLORS.length]:'#495057'};
 const isPt=j=>(!j.rings||!j.rings.length)&&!!j.center;
