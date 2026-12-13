@@ -65,6 +65,13 @@ body.selmode .card[data-j]{-webkit-user-select:none;user-select:none}
 #bulk button:disabled{opacity:.55}#bulk button.x{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);padding:6px 11px}
 body.selmode #main{padding-bottom:120px}
 .selbtn{display:block;margin-top:6px;color:var(--blue);font-weight:600}
+.cpt{width:100%;border-collapse:collapse;font-size:13.5px}.cpt th{text-align:right;color:var(--mute);font-weight:600;padding:3px 2px;border-bottom:1px solid var(--line)}.cpt th:first-child,.cpt td:first-child{text-align:left}
+.cpt td{text-align:right;padding:5px 2px;border-bottom:1px solid #f0f2f5;white-space:nowrap}.cpt td:first-child{white-space:normal;max-width:150px}.cpt .owe{color:var(--red);font-weight:600}.cpt tr.tot td{font-weight:700;border-top:1px solid var(--line);border-bottom:0}
+.pill.stp{color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);font-weight:700}
+.card .t .jd{float:right;font-size:12px;font-weight:600;color:#1f6fd1;background:#eef5ff;border-radius:6px;padding:1px 6px;margin-left:6px}
+.card .m.sub{font-size:12px;color:#7a8799}
+.qchips{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 0;-webkit-overflow-scrolling:touch}.qchips button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;color:var(--ink)}
+.qchips button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .acts a,.acts button{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px;border-radius:12px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:15px;font-weight:500}
 .acts .pri{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -309,14 +316,18 @@ function filtered(){const q=norm($('#q').value.trim()),qd=/^[\d\s]{3,}$/.test($(
   const y=$('#fy').value,s=$('#fs').value;
   const sq=window.SmartQ&&q?SmartQ.parse($('#q').value,D.jobs,{types:(D.meta&&D.meta.types)||[],statuses:(D.meta&&D.meta.statuses)||[],balOf}):null;
   const h=$('#qHint');if(h){if(sq&&sq.smart){h.textContent='🔎 '+sq.label.join(' · ');h.style.display=''}else h.style.display='none'}
-  return D.jobs.filter(j=>(!y||(j.date||'').startsWith(y))&&(!s||j.status===s)&&(!q||q.split(/\s+/).every(w=>j._s.includes(w))||(qd&&j._d.includes(qd))||(sq&&sq.smart&&sq.test(j))))}
+  const QY=String(new Date().getFullYear()),qc=j=>(!QC.has('open')||j.status==='Σε εξέλιξη')&&(!QC.has('owe')||balOf(j)>0)&&(!QC.has('year')||(j.date||'').startsWith(QY))&&(!QC.has('dl')||!!(j.deadline&&!/Εξοφλ|Ολοκλ/.test(j.status||'')));
+  return D.jobs.filter(j=>qc(j)&&(!y||(j.date||'').startsWith(y))&&(!s||j.status===s)&&(!q||q.split(/\s+/).every(w=>j._s.includes(w))||(qd&&j._d.includes(qd))||(sq&&sq.smart&&sq.test(j))))}
+const QC=new Set(),ST_COL={'Προσφορά':'#64748b','Σε εξέλιξη':'#1f6fd1','Ολοκληρώθηκε':'#0e9f6e','Εξοφλήθηκε':'#15803d'};
+const stPill=v=>`<span class="pill stp" style="--c:${ST_COL[v]||'#64748b'}">${esc(v||'—')}</span>`;
 function jobCard(j){const b=balOf(j);
-  return `<div class="card${SEL&&SEL.has(j.id)?' sel':''}" data-j="${j.id}" style="border-left-color:${typeColor(j.type)}"><div class="t">${esc(j.title||'(χωρίς τίτλο)')}</div>
-    <div class="m">${esc([dmy(j.date),j.client,j.ota,j.dimos&&'Δ. '+j.dimos].filter(Boolean).join(' · '))}</div>
-    <div class="pills"><span class="pill">${esc(j.type||'')}</span><span class="pill">${esc(j.status||'')}</span>${j._pend?`<span class="pend">⏳ ${j._pend}</span>`:''}${j.main_kaek?`<span class="pill k">${esc(j.main_kaek)}</span>`:''}
+  return `<div class="card${SEL&&SEL.has(j.id)?' sel':''}" data-j="${j.id}" style="border-left-color:${typeColor(j.type)}"><div class="t">${esc(j.title||'(χωρίς τίτλο)')}${j.date?`<span class="jd">📅 ${esc(dmy(j.date))}</span>`:''}</div>
+    <div class="m">👤 ${esc(j.client||'—')}${j.dimos?' · Δ. '+esc(j.dimos):j.ota?' · '+esc(j.ota):''}</div>
+    <div class="m sub">${esc([j.type,j.main_kaek].filter(Boolean).join(' · '))}</div>
+    <div class="pills">${stPill(j.status)}${j._pend?`<span class="pend">⏳ ${j._pend}</span>`:''}
     ${isPt(j)?'<span class="pill">📍 σημείο</span>':j.area?`<span class="pill">${fmt(j.area)} m²</span>`:''}${b?`<span class="pill owe">χρωστά ${fmt(b,2)} €</span>`:''}${vPill(j)}${dPill(j)}</div></div>`}
 function render(){const L_=filtered();if(SEL){selPrune();selBar()}
-  LASTL=L_;$('#vList').innerHTML=`<div class="cnt">${L_.length} από ${D.jobs.length} εργασίες <span id="upd" style="float:right">${updText()}</span>${canBulk()&&L_.length?`<a class="selbtn" id="selGo">${SEL?'✕ Τέλος επιλογής':'☑ Επιλογή πολλών (ή παρατεταμένο πάτημα σε εργασία)'}</a>`:''}</div>`+(L_.length?L_.slice(0,300).map(jobCard).join('')+(L_.length>300?`<div class="empty" style="padding:14px">… και ${L_.length-300} ακόμη · γράψε στην αναζήτηση για να τις βρεις</div>`:''):'<div class="empty">Δεν βρέθηκαν εργασίες.</div>')
+  LASTL=L_;$('#vList').innerHTML=`<div class="qchips">${[['open','🔵 Σε εξέλιξη'],['owe','💶 Χρωστούν'],['year','📅 Φέτος'],['dl','⏰ Προθεσμία']].map(([k,t])=>`<button data-qc="${k}" class="${QC.has(k)?'on':''}">${t}</button>`).join('')}</div><div class="cnt">${L_.length} από ${D.jobs.length} εργασίες <span id="upd" style="float:right">${updText()}</span>${canBulk()&&L_.length?`<a class="selbtn" id="selGo">${SEL?'✕ Τέλος επιλογής':'☑ Επιλογή πολλών (ή παρατεταμένο πάτημα σε εργασία)'}</a>`:''}</div>`+(L_.length?L_.slice(0,300).map(jobCard).join('')+(L_.length>300?`<div class="empty" style="padding:14px">… και ${L_.length-300} ακόμη · γράψε στην αναζήτηση για να τις βρεις</div>`:''):'<div class="empty">Δεν βρέθηκαν εργασίες.</div>')
     +`<div style="text-align:center;color:var(--mute);font-size:12px;padding:14px 0 18px"><i>TopoManager ${esc(D.meta.version||'')} · ${esc(D.meta.creator||'Δημιουργήθηκε από την ομάδα TOPOmap.gr')}</i></div>`;
   renderClients();renderDebts();renderPlan();renderStats();
   if($('#vMap').classList.contains('on'))drawMap();else mapDirty=true}
@@ -357,6 +368,7 @@ function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggl
   $('#main').scrollTop=0;if(v==='vMap'){setTimeout(()=>{map.invalidateSize();if(mapDirty){mapDirty=false;drawMap()}if(!fitted)fitAll()},50)}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('#main').addEventListener('click',e=>{if(e.target.id==='selGo'){SEL?selOff():selOn();return}
+  const qb=e.target.closest('[data-qc]');if(qb){const k=qb.dataset.qc;QC.has(k)?QC.delete(k):QC.add(k);fitted=false;render();return}
   const j=e.target.closest('[data-j]');
   if(j){if(lpDone&&Date.now()-lpDone<800){lpDone=0;return}lpDone=0;if(SEL&&j.closest('#vList')){selToggle(+j.dataset.j);return}openJob(+j.dataset.j);return}
   const c=e.target.closest('[data-c]');if(c)openClient(c.dataset.c)});
@@ -475,7 +487,10 @@ function openClient(name){const c=card(name);const js=D.jobs.filter(j=>ckey(j.cl
     <div class="box">${row('ΑΦΜ',esc(c.afm))}${row('Τηλέφωνο',esc(phone))}${row('Email',esc(email))}${row('Διεύθυνση',esc(c.address))}
       ${bal?row('Χρωστά',`<span style="color:var(--red);font-weight:600">${fmt(bal,2)} €</span>`):''}</div>
     ${c.notes?`<div class="box"><div class="note">${esc(c.notes)}</div></div>`:''}
-    <div class="sec">Εργασίες · ${js.length}</div>${js.map(jobCard).join('')}`);
+    <div class="sec">Εργασίες · ${js.length}</div>
+    ${js.some(j=>+j.fee||(j.payments||[]).length)?`<div class="box"><table class="cpt"><tr><th>Εργασία</th><th>Αμοιβή</th><th>Πληρ.</th><th>Υπόλ.</th></tr>${js.map(j=>{const p=paidOf(j),b=balOf(j);return `<tr data-j="${j.id}"><td>${esc(j.title||'—')}</td><td>${+j.fee?fmt(+j.fee,2):'–'}</td><td>${p?fmt(p,2):'–'}</td><td${b?' class="owe"':''}>${b?fmt(b,2):'–'}</td></tr>`}).join('')}
+      <tr class="tot"><td>Σύνολο €</td><td>${fmt(js.reduce((s,j)=>s+(+j.fee||0),0),2)}</td><td>${fmt(js.reduce((s,j)=>s+paidOf(j),0),2)}</td><td${bal?' class="owe"':''}>${bal?fmt(bal,2):'–'}</td></tr></table></div>`:''}
+    ${js.map(jobCard).join('')}`);
   $('#db').onclick=e=>{if(e.target.id==='cEd')return clientEdit(name,{phone,email});const j=e.target.closest('[data-j]');if(j){history.back();setTimeout(()=>openJob(+j.dataset.j),60)}}}
 const canClient=()=>((D.meta&&D.meta.caps)||[]).includes('client');
 /* ✎ καρτέλα πελάτη από το κινητό (ο υπολογιστής πρέπει να την υποστηρίζει: caps «client») */
