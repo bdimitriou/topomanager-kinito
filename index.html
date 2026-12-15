@@ -127,6 +127,15 @@ body.selmode #main{padding-bottom:120px}
 .ckl{font-size:13px;display:flex;align-items:center;gap:6px;padding:2px 0;color:#3c4b5e}.ckl .dot{width:10px;height:10px;border-radius:3px;flex:none}
 .ckn{font-size:13px;color:var(--mute)}.ckj{background:#eef4ff;border-radius:10px;padding:7px 10px;font-size:13.5px;color:#1d4ed8;margin-top:10px}
 .ckc{font-size:12px;color:var(--mute);margin-top:8px}
+.oikc{border:1px solid #fed7aa;background:#fff7ed;border-radius:12px;padding:3px 10px;margin-top:4px}.oikc .ckr:last-child{border-bottom:0}
+.fekb{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:8px;background:var(--blue);color:#fff!important;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap}
+.oikh{font-size:11.5px;font-weight:700;color:#6b7686;margin:9px 0 2px}
+.oikn{display:flex;gap:8px;align-items:center;font-size:13.5px;padding:7px 2px;border-bottom:1px solid #eef1f5}.oikn.on{background:#f5f8fc}
+.oikn .nm{flex:1;font-weight:600}.oikn .ds{color:#c2410c;font-weight:700;white-space:nowrap}.oikn .fk{color:var(--mute);font-size:12px;white-space:nowrap}
+.oikd{border-left:3px solid #fed7aa;margin:2px 0 6px 6px;padding-left:8px}
+.oikfit{display:inline-block;margin-top:6px;font-size:13px;color:#0b4a9c;text-decoration:underline}
+.oik-lbl2{background:#f59e0b!important}
+.oik-lbl{background:#f97316;color:#fff;border:0;font-weight:700;font-size:12px;padding:2px 7px}.oik-lbl:before{display:none}
 #kAct{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#kAct #kNew{grid-column:1/-1;padding:12px;font-size:15px}#kAct[hidden]{display:none}#kAct button{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600}#kAct #kNew{background:var(--blue);color:#fff;border-color:var(--blue)}
 #kx{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-top:8px}#kx[hidden]{display:none}
 #kx button{padding:11px 2px;border-radius:10px;border:1px solid #cfe0f7;background:#eef5ff;color:#0b4a9c;font-size:14px;font-weight:600}
@@ -155,7 +164,7 @@ body.selmode #main{padding-bottom:120px}
 </header>
 <main id="main">
   <div class="view on" id="vList"></div>
-  <div class="view" id="vMap"><div id="map"></div><div class="mbtn"><button id="mFit">⤢ Όλες</button><button id="mBase">🛰</button><button id="mMe">📍</button><button id="mKaek">🔍 Έλεγχος</button><button id="mPar" title="Όρια γεωτεμαχίων με τον αριθμό ΚΑΕΚ">⬚ Όρια</button><button id="mTrig" title="Τριγωνομετρικά (μόνο το όνομα)">△</button><button id="mKlir" title="Κληροτεμάχια διανομών" style="display:none">🌾</button></div>
+  <div class="view" id="vMap"><div id="map"></div><div class="mbtn"><button id="mFit">⤢ Όλες</button><button id="mBase">🛰</button><button id="mMe">📍</button><button id="mKaek">🔍 Έλεγχος</button><button id="mPar" title="Όρια γεωτεμαχίων με τον αριθμό ΚΑΕΚ">⬚ Όρια</button><button id="mTrig" title="Τριγωνομετρικά (μόνο το όνομα)">△</button><button id="mKlir" title="Κληροτεμάχια διανομών" style="display:none">🌾</button><button id="mOik" title="Όρια οικισμών (ΤΕΕ)">🏘</button></div>
     <div id="kp"><div class="grab" id="kGrab"></div><div class="kh"><b id="kT">🔍 Έλεγχος</b><button id="kX">✕</button></div>
       <form id="kF"><input id="kQ" placeholder="ΚΑΕΚ ή συντεταγμένες · ή πάτα στον χάρτη" autocomplete="off"><button>🔎</button><button type="button" id="kMe" title="Έλεγχος εδώ που είμαι (GPS)">📍</button></form>
       <div id="kI"></div>
@@ -887,6 +896,7 @@ async function chkEnrich(C){const k=C.kaek||'',P=C.pt||(C.rings.length?ptIn(C.ri
     if(!v&&P){const o=await agoQ(AGO+'OTA_P_gdb/FeatureServer/0/query',{geometry:`${P[0]},${P[1]}`,geometryType:'esriGeometryPoint',inSR:2100,spatialRel:'esriSpatialRelIntersects',outFields:'OTA_NAME,NOMOS_NAME',returnGeometry:'false'});
       if(o.length){const a=o[0].attributes,c=G.rev.get(a.OTA_NAME+'|'+a.NOMOS_NAME);v=c?G.ota[c]:[a.OTA_NAME,a.NOMOS_NAME,'',0]}}
     if(v&&KC===C){C.ota=v[0];C.nomos=v[1];C.dimos=v[3]?v[2]:'';C.perif=PERIF[v[1]]||'';kaekInfo()}}catch(e){}
+  try{const F=await oikLoad();if(KC===C){C.oik=oikCheck(F,C);kaekInfo();oikDraw(C.oik)}}catch(e){if(KC===C){C.oik=null;kaekInfo()}}
   if(D.meta&&D.meta.klir_ver)try{const K=await klirLoad();if(KC===C){C.klir=klirOf(K,C.rings,P,C.ka!=null?C.ka:C.area);kaekInfo()}}catch(e){if(KC===C){C.klir=null;kaekInfo()}}}
 $('#kCopy').onclick=async()=>{if(!KC)return;const t=kaekText();
   try{await navigator.clipboard.writeText(t);mtoast('📋 Αντιγράφηκαν τα στοιχεία',2500)}catch(e){prompt('Αντιγραφή:',t)}};
@@ -899,20 +909,87 @@ $('#kExp').onclick=()=>{$('#kx').hidden=!$('#kx').hidden};
 $('#kNew').onclick=()=>{if(!KC)return;const C=KC;kaekClose();
   if(C.kaek&&canNewFull()){openNew();setTimeout(()=>{const b=document.querySelector('#eds [data-src="kaek"]');if(b){b.click();$('#nK').value=C.kaek;$('#nKf').click()}},80)}
   else{const P=C.pt||(C.rings.length?ptIn(C.rings):null);if(P)map.setView(toLL(P),Math.max(map.getZoom(),18));openNew();setTimeout(()=>{const b=document.querySelector('#eds [data-src="map"]');if(b)b.click()},80)}};
-function kaekClose(){kSeq++;kMode=false;KC=null;kl.clearLayers();$('#kp').classList.remove('on','min');$('#mKaek').classList.remove('on');$('#kx').hidden=true;$('#kAct').hidden=true;$('#kQ').value=''}
+function kaekClose(){kSeq++;kMode=false;KC=null;kl.clearLayers();oikL.clearLayers();$('#kp').classList.remove('on','min');$('#mKaek').classList.remove('on');$('#kx').hidden=true;$('#kAct').hidden=true;$('#kQ').value=''}
 $('#mKaek').onclick=()=>kMode?kaekClose():kaekOpen();
 $('#kX').onclick=kaekClose;
 async function kaekShow(res,pt){const a=res.f.attributes||{};const rings=cleanRings(res.f.geometry.rings);
   if(rings.length&&!rings.some(r=>!r.hole))rings.reduce((x,y)=>Math.abs(sArea(y.pts))>Math.abs(sArea(x.pts))?y:x).hole=false;
   KC={kaek:a.KAEK||'',label:res.label,rings,area:Math.abs(rings.reduce((s,r)=>s+sArea(r.pts),0)),
     perim:rings.filter(r=>!r.hole).reduce((s,r)=>s+ringLen(r.pts),0),ka:a.AREA,ota:'',descr:a.DESCR||'',pt:pt||null};
-  $('#kQ').value=KC.kaek;kl.clearLayers();$('#kx').hidden=true;
+  $('#kQ').value=KC.kaek;kl.clearLayers();oikL.clearLayers();$('#kx').hidden=true;
   const poly=L.polygon(rings.map(r=>r.pts.map(toLL)),{color:'#ffeb3b',weight:3,fillColor:'#ffeb3b',fillOpacity:.12,interactive:false}).addTo(kl);
   rings.forEach(r=>r.pts.forEach(p=>L.circleMarker(toLL(p),{radius:3,color:'#d32f2f',weight:2,fillOpacity:1,interactive:false}).addTo(kl)));
   if(pt)L.circleMarker(toLL(pt),{radius:7,color:'#fff',weight:3,fillColor:'#ef4444',fillOpacity:1,interactive:false}).addTo(kl);
   KC.bounds=poly.getBounds();kaekInfo();kFit();chkEnrich(KC);
 }
 const CKCOL=['#d99a0b','#5b8def','#2bb673','#c2410c','#7c3aed'];
+/* ---- όρια οικισμών (ΤΕΕ): φορτώνονται μία φορά, υπολογισμός μέσα στο κινητό ---- */
+let OIK=null,oikBusy=null;
+function oikLoad(){if(OIK)return Promise.resolve(OIK);if(oikBusy)return oikBusy;
+  oikBusy=fetchT('vendor/oikismoi.json',{},60000).then(r=>{if(!r.ok)throw new Error('oik '+r.status);return r.json()}).then(t=>{OIK=t.f||[];return OIK}).finally(()=>{oikBusy=null});return oikBusy}
+function oikRings(f){if(!f._r)f._r=f.p.map(fl=>{const o=[];let x=0,y=0;for(let i=0;i<fl.length;i+=2){if(i===0){x=fl[0];y=fl[1]}else{x+=fl[i];y+=fl[i+1]}o.push([x/10,y/10])}return o});return f._r}
+const inEO=(x,y,rings)=>{let c=false;for(const r of rings)if(ptInRing(x,y,r))c=!c;return c};
+function segPt(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;let t=L2?((px-ax)*dx+(py-ay)*dy)/L2:0;t=Math.max(0,Math.min(1,t));const qx=ax+t*dx,qy=ay+t*dy;return[(px-qx)**2+(py-qy)**2,qx,qy]}
+function segX(a,b,c,d){const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);const d1=o(c,d,a),d2=o(c,d,b),d3=o(a,b,c),d4=o(a,b,d);return d1*d2<0&&d3*d4<0}
+/* ελάχιστη απόσταση και τα δύο πλησιέστερα σημεία: A (ακίνητο) → B (οικισμός) */
+function ringsDist(A,B){let best=[Infinity,0,0,0,0];
+  for(const ra of A)for(const p of ra)for(const rb of B)for(let i=0,j=rb.length-1;i<rb.length;j=i++){const r=segPt(p[0],p[1],rb[j][0],rb[j][1],rb[i][0],rb[i][1]);if(r[0]<best[0])best=[r[0],p[0],p[1],r[1],r[2]]}
+  for(const rb of B)for(const p of rb)for(const ra of A)for(let i=0,j=ra.length-1;i<ra.length;j=i++){const r=segPt(p[0],p[1],ra[j][0],ra[j][1],ra[i][0],ra[i][1]);if(r[0]<best[0])best=[r[0],r[1],r[2],p[0],p[1]]}
+  return best}
+const ODIR=['Β','ΒΑ','Α','ΝΑ','Ν','ΝΔ','Δ','ΒΔ'];
+const oikDir=(dx,dy)=>Math.abs(dx)+Math.abs(dy)<1e-9?'':ODIR[Math.floor(((Math.atan2(dx,dy)*180/Math.PI+360)%360+22.5)/45)%8];
+const OIKK=['n','dm','fek','u','pd','ae','t','no','sd'];
+function oikCheck(F,C){const R=C.rings.map(r=>r.pts),P=R.length?ptIn(C.rings):C.pt;if(!P)return {inside:[],near:[]};
+  const A=R.length?R:[[P]];const xs=[].concat(...A).map(p=>p[0]),ys=[].concat(...A).map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),M=10000;
+  const area=R.length?C.area:0,N=30,samp=[];
+  if(R.length)for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=x0+(i+.5)*(x1-x0)/N,y=y0+(j+.5)*(y1-y0)/N;if(inRingsXY(x,y,C.rings))samp.push([x,y])}
+  const inside=[],near=new Map();
+  for(const f of F){const b=f.b;if(b[2]<x0-M||b[0]>x1+M||b[3]<y0-M||b[1]>y1+M)continue;const S=oikRings(f);
+    const info={};OIKK.forEach(k=>{if(f[k])info[k]=f[k]});
+    if(R.length){let k=0;for(const q of samp)if(inEO(q[0],q[1],S))k++;
+      if(k){const pct=100*k/samp.length;inside.push(Object.assign(info,{pct,m2:Math.round(pct/100*area),rings:S}));continue}}
+    else if(inEO(P[0],P[1],S)){inside.push(Object.assign(info,{rings:S}));continue}
+    let touch=false;if(R.length)outer:for(const ra of R)for(let i=0,j=ra.length-1;i<ra.length;j=i++)for(const rb of S)for(let k=0,l=rb.length-1;k<rb.length;l=k++)if(segX(ra[j],ra[i],rb[l],rb[k])){touch=true;break outer}
+    if(R.length&&(touch||S.some(r=>r.some(q=>inRingsXY(q[0],q[1],C.rings))))){   // μικρή επικάλυψη που ξέφυγε από το πλέγμα: πυκνότερο δείγμα
+      let n2=0,k2=0;const M2=120;for(let i=0;i<M2;i++)for(let j=0;j<M2;j++){const x=x0+(i+.5)*(x1-x0)/M2,y=y0+(j+.5)*(y1-y0)/M2;if(!inRingsXY(x,y,C.rings))continue;n2++;if(inEO(x,y,S))k2++}
+      if(k2&&n2){const pct=Math.max(100*k2/n2,.1);inside.push(Object.assign(info,{pct,m2:Math.max(1,Math.round(pct/100*area)),rings:S}));continue}}
+    const d=touch?[0,0,0,0,0]:ringsDist(A,S),dist=Math.sqrt(d[0]);if(dist>M)continue;
+    const o=Object.assign(info,touch?{dist:0,dir:'',touch:true}:{dist,dir:oikDir(d[3]-P[0],d[4]-P[1]),ax:d[1],ay:d[2],bx:d[3],by:d[4]},{_f:f});
+    const key=(f.n||'')+'|'+(f.dm||''),cur=near.get(key);
+    if(!cur||o.dist<cur.dist){if(cur)o.also=[...new Set([...(cur.also||[]),cur.fek].filter(x=>x&&x!==o.fek))];near.set(key,o)}
+    else cur.also=[...new Set([...(cur.also||[]),o.fek].filter(x=>x&&x!==cur.fek))]}
+  inside.sort((a,b)=>(b.pct||100)-(a.pct||100));
+  const lst=[...near.values()].filter(o=>!inside.some(i=>i.n===o.n&&i.dm===o.dm)).sort((a,b)=>a.dist-b.dist).slice(0,5);
+  lst.forEach(o=>{o.rings=oikRings(o._f);delete o._f});
+  return {inside,near:lst}}
+const OIKF=[['n','Όνομα οικισμού'],['dm','Δήμος (Καλλικράτης)'],['fek','ΦΕΚ'],['pd','Ημ. δημοσίευσης ΦΕΚ'],['ae','Είδος απόφασης'],['t','Τίτλος απόφασης'],['no','Αριθμός απόφασης'],['sd','Ημ. υπογραφής']];
+const oikM=v=>Math.round(v)+' m';
+function oikRows(o){return OIKF.filter(([k])=>o[k]).map(([k,l])=>`<div class="ckr"><span>${l}</span><span>${esc(o[k])}${k==='fek'&&o.u?` <a class="fekb" href="${esc(o.u)}" target="_blank" rel="noopener">📄 ΦΕΚ</a>`:''}</span></div>`).join('')+
+  (o.also&&o.also.length?`<div class="ckr"><span>Και αποφάσεις</span><span>${esc(o.also.join(' · '))}</span></div>`:'')}
+function oikStatus(k){const I=k.inside||[],N=k.near||[];
+  if(I.length){const a=I[0];return a.pct!=null&&a.pct<99.95?`<span class="ckp warn">◐ Εν μέρει εντός οικισμού ${esc(a.n||'')} · ${ckPct(a.pct)} · ${a.m2} m²</span>`:`<span class="ckp ok">✓ Εντός ορίων οικισμού ${esc(a.n||'')}</span>`}
+  if(N.length&&N[0].touch)return `<span class="ckp warn">Εφάπτεται στο όριο του οικισμού ${esc(N[0].n||'')}</span>`;
+  return N.length?`<span class="ckp">Εκτός οικισμού · πλησιέστερος: <b>${esc(N[0].n||'')}</b> σε <b>${oikM(N[0].dist)}</b>${N[0].dir?' ('+N[0].dir+')':''}</span>`:'<span class="ckp">Εκτός οικισμού · κανένας σε ακτίνα 10 km</span>'}
+function ckOik(k){if(!k)return '';const I=k.inside||[],N=k.near||[];let h=oikStatus(k);
+  const main=I.length?I:(N.length?[N[0]]:[]);h+=main.map(o=>`<div class="oikc">${oikRows(o)}</div>`).join('');
+  const rest=I.length?N:N.slice(1);
+  if(rest.length)h+=`<div class="oikh">Γύρω οικισμοί (οι 5 πλησιέστεροι)</div>`+rest.map((o,i)=>`<div class="oikn" data-oi="${i}"><span class="nm">${esc(o.n||'(χωρίς όνομα)')}</span><span class="ds">${o.touch?'εφάπτεται':oikM(o.dist)} ${o.dir||''}</span><span class="fk">${esc(o.fek||'')}</span></div><div class="oikd" hidden>${oikRows(o)}</div>`).join('');
+  if(N.some(o=>o.ax!=null))h+='<a class="oikfit" data-oikfit>🗺 Δείξε τις αποστάσεις στον χάρτη</a>';
+  return h+'<div class="ckn" style="margin-top:4px">Ενδεικτικά, από τα ψηφιακά όρια οικισμών του ΤΕΕ.</div>'}
+function oikFit(k){const N=(k&&k.near||[]).filter(o=>o.ax!=null);if(!N.length)return;map.fitBounds(L.latLngBounds([].concat(...N.map(o=>[toLL([o.ax,o.ay]),toLL([o.bx,o.by])]))),{padding:[60,60],paddingBottomRight:[20,280],maxZoom:17})}
+function oikText(k){if(!k)return '';const I=k.inside||[],N=k.near||[],f=o=>(o.n||'')+(o.fek?' (ΦΕΚ '+o.fek+')':'');
+  let t=I.length?(I[0].pct!=null&&I[0].pct<99.95?`Εν μέρει εντός ${f(I[0])}: ${(+I[0].pct).toFixed(1)}% · ${I[0].m2} m²`:'Εντός ορίων οικισμού '+f(I[0])):(N.length?`Εκτός · πλησιέστερος ${f(N[0])} σε ${Math.round(N[0].dist)} m ${N[0].dir||''}`:'Εκτός · κανένας σε 10 km');
+  const rest=I.length?N:N.slice(1);if(rest.length)t+='\nΓύρω οικισμοί: '+rest.map(o=>`${o.n||''} ${Math.round(o.dist)} m ${o.dir||''}`).join(' · ');return t}
+const oikL=L.layerGroup().addTo(map);
+function oikDraw(k){oikL.clearLayers();if(!k)return;const layer=oikL;const I=k.inside||[],N=k.near||[];
+  I.forEach(o=>{if(o.rings)L.polygon(o.rings.map(r=>r.map(toLL)),{color:'#16a34a',weight:2.5,dashArray:'6 5',fill:true,fillOpacity:.07,interactive:false}).addTo(layer)});
+  N.forEach((o,i)=>{const c=i===0&&!I.length?'#f97316':'#f59e0b';
+    if(o.rings)L.polygon(o.rings.map(r=>r.map(toLL)),{color:c,weight:i?1.8:2.5,dashArray:'6 5',fill:true,fillOpacity:.05,interactive:false}).addTo(layer);
+    if(o.ax==null)return;const a=toLL([o.ax,o.ay]),b=toLL([o.bx,o.by]);
+    L.polyline([a,b],{color:c,weight:i?2:3,interactive:false}).addTo(layer);L.circleMarker(b,{radius:4,color:c,fillOpacity:1,interactive:false}).addTo(layer);
+    L.marker([(a[0]+b[0])/2,(a[1]+b[1])/2],{icon:L.divIcon({className:'',iconSize:[0,0],html:''}),interactive:false})
+      .bindTooltip(oikM(o.dist)+' · '+esc(o.n||'οικισμός'),{permanent:true,direction:'top',className:'oik-lbl'+(i?' oik-lbl2':'')}).addTo(layer).openTooltip()})}
 const ckPct=v=>v>=1?Math.round(v)+'%':(+v).toFixed(1)+'%';
 const ckTem=q=>(q.c?'κοινόχρηστο':'Τεμ. '+(q.a||'?'))+(q.c&&q.a?' ('+q.a+')':'');
 function ckKlir(l){if(!Array.isArray(l))return '';if(!l.length)return '<div class="ckn">Δεν βρέθηκε κληροτεμάχιο</div>';
@@ -926,7 +1003,7 @@ function ckKlir(l){if(!Array.isArray(l))return '';if(!l.length)return '<div clas
 function kaekText(){const C=KC,P=C.pt||(C.rings.length?ptIn(C.rings):null),ll=P?toLL(P):null;
   return [['ΚΑΕΚ',C.kaek],['Εμβαδόν Κτηματολογίου',C.ka!=null?f2(C.ka)+' m²':(C.rings.length?f2(C.area)+' m² (από κορυφές)':'')],['Περίμετρος',C.rings.length?f2(C.perim)+' m':''],
     ['Χρήση',C.descr],['Τοπική κοινότητα',C.ota],['Δήμος',C.dimos],['Νομός',C.nomos],['Περιφέρεια',C.perif],
-    ['Κληροτεμάχιο',Array.isArray(C.klir)?C.klir.map(o=>klTxt(o)+(o.pct!=null?` (${(+o.pct).toFixed(1)}% · ${o.m2} m²)`:'')).join(' · '):''],
+    ['Οικισμός',oikText(C.oik)],['Κληροτεμάχιο',Array.isArray(C.klir)?C.klir.map(o=>klTxt(o)+(o.pct!=null?` (${(+o.pct).toFixed(1)}% · ${o.m2} m²)`:'')).join(' · '):''],
     ['Σημείο ΕΓΣΑ',P?P[0].toFixed(3)+', '+P[1].toFixed(3):''],['GPS',ll?ll[0].toFixed(6)+', '+ll[1].toFixed(6):'']].filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('\n')}
 function kaekInfo(){if(!KC)return;const n=KC.rings.reduce((s,r)=>s+r.pts.length,0),h=KC.rings.filter(r=>r.hole).length,R=KC.rings.length;
   $('#kT').textContent=KC.kaek?'🔍 ΚΑΕΚ '+KC.kaek:'🔍 Έλεγχος σημείου';
@@ -938,6 +1015,7 @@ function kaekInfo(){if(!KC)return;const n=KC.rings.reduce((s,r)=>s+r.pts.length,
       <div><div class="l">Περίμετρος</div><div class="v">${f2(KC.perim)} m</div><div class="u">${n} κορυφές${h?` · ${h} ${h===1?'οπή':'οπές'}`:''}</div></div></div>`}
   const rows=[['Τοπική κοινότητα',KC.ota],['Δήμος',KC.dimos],['Νομός',KC.nomos],['Περιφέρεια',KC.perif]].filter(x=>x[1]);
   if(rows.length)H+='<div class="cks">📍 ΠΟΥ ΒΡΙΣΚΕΤΑΙ</div>'+rows.map(([k,v])=>`<div class="ckr"><span>${k}</span><span>${esc(v)}</span></div>`).join('');
+  H+='<div class="cks">🏘 ΟΙΚΙΣΜΟΣ</div>'+(KC.oik===undefined?'<div class="ckn">υπολογισμός…</div>':KC.oik===null?'<div class="ckn">δεν φορτώθηκαν τα όρια οικισμών · ξαναπατήστε 🔎</div>':ckOik(KC.oik));
   if(D.meta&&D.meta.klir_ver)H+='<div class="cks">🌾 ΚΛΗΡΟΤΕΜΑΧΙΟ</div>'+(KC.klir===undefined?'<div class="ckn">υπολογισμός…</div>':KC.klir===null?'<div class="ckn">δεν ελέγχθηκε τώρα · ξαναπατήστε 🔎</div>':ckKlir(KC.klir));
   const hj=KC.kaek?sameK(KC.kaek).sort((a,b)=>(b.date||'').localeCompare(a.date||'')):[];
   if(hj.length)H+=`<div class="ckj"><b>🏠 ${hj.length} ${hj.length===1?'εργασία σας':'εργασίες σας'} σε αυτό το ΚΑΕΚ</b>`+
@@ -946,7 +1024,9 @@ function kaekInfo(){if(!KC)return;const n=KC.rings.reduce((s,r)=>s+r.pts.length,
   if(P)H+=`<div class="ckc">Σημείο: Χ ${P[0].toFixed(3)} · Υ ${P[1].toFixed(3)} · φ ${pll[0].toFixed(6)} λ ${pll[1].toFixed(6)}</div>`;
   $('#kI').innerHTML=H;
   $('#kAct').hidden=false;$('#kExp').hidden=!R;if(!R)$('#kx').hidden=true;
-  $('#kI').onclick=e=>{const x=e.target.closest('[data-kj]');if(x)openJob(+x.dataset.kj)};
+  $('#kI').onclick=e=>{const x=e.target.closest('[data-kj]');if(x)return openJob(+x.dataset.kj);
+    if(e.target.closest('[data-oikfit]')){$('#kp').classList.add('min');return oikFit(KC.oik)}
+    const o=e.target.closest('[data-oi]');if(o){const d=o.nextElementSibling;d.hidden=!d.hidden;o.classList.toggle('on',!d.hidden)}};
   const x=$('#kx');x.classList.toggle('lock',!isPro());
   x.querySelectorAll('.prob').forEach(e=>e.remove());if(!isPro())x.querySelectorAll('button').forEach(b=>b.insertAdjacentHTML('beforeend','<span class="prob">PRO</span>'))}
 async function kaekFind(k){kaekOpen();const c=window.SmartQ&&SmartQ.coord(String(k||''));
@@ -961,7 +1041,7 @@ map.on('click',e=>{if(!kMode)return;pointCheck(toEG(e.latlng.lat,e.latlng.lng),f
 $('#kMe').onclick=()=>{if(!navigator.geolocation)return mtoast('Το κινητό δεν δίνει θέση',3000);mtoast('📍 Εύρεση θέσης…',15000);
   navigator.geolocation.getCurrentPosition(p=>pointCheck(toEG(p.coords.latitude,p.coords.longitude),true),err=>mtoast('📍 '+(err.code===1?'Δεν δόθηκε άδεια θέσης':'Δεν βρέθηκε θέση'),4000),{enableHighAccuracy:true,timeout:15000,maximumAge:5000})};
 /* έλεγχος σημείου (ΕΓΣΑ): γεωτεμάχιο αν υπάρχει, αλλιώς κοινότητα/Δήμος/νομός/κληροτεμάχιο του σημείου */
-async function pointCheck(pt,fly){kaekOpen();kl.clearLayers();const ll=toLL(pt);
+async function pointCheck(pt,fly){kaekOpen();kl.clearLayers();oikL.clearLayers();const ll=toLL(pt);
   L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#ef4444',fillOpacity:1,interactive:false}).addTo(kl);if(fly)map.setView(ll,Math.max(map.getZoom(),18));
   $('#kQ').value=pt[0].toFixed(3)+','+pt[1].toFixed(3);mtoast('Έλεγχος στο Κτηματολόγιο…',20000);const t=++kSeq;
   try{const r=await findParcel({geometry:`${pt[0]},${pt[1]}`,geometryType:'esriGeometryPoint',inSR:2100,spatialRel:'esriSpatialRelIntersects'});
@@ -1139,6 +1219,20 @@ const LC_KLIR='#facc15';
 $('#mKlir').onclick=()=>{klOn=!klOn;$('#mKlir').classList.toggle('on',klOn);klMsg=0;
   if(klOn){klL.addTo(map);klLab.addTo(map);drawKlir()}else{klL.remove();klLab.remove();klL.clearLayers();klLab.clearLayers();klDrawn=new Map()}};
 map.on('moveend',()=>{if(klOn){clearTimeout(klT);klT=setTimeout(drawKlir,250)}});
+/* στρώση «Όρια οικισμών»: πάτημα σε οικισμό → όλα τα στοιχεία της απόφασης */
+let oiOn=false,oiT=null,oiMsg=0;const oiLay=L.layerGroup();
+const OITIP=[['n','Οικισμός'],['dm','Δήμος'],['fek','ΦΕΚ'],['pd','Δημοσίευση ΦΕΚ'],['ae','Είδος απόφασης'],['t','Τίτλος'],['no','Αριθμός απόφασης'],['sd','Υπογραφή']];
+async function drawOik(){if(!oiOn)return;oiLay.clearLayers();
+  if(map.getZoom()<12){if(oiMsg!==1){oiMsg=1;mtoast('Μεγέθυνε τον χάρτη για να φανούν τα όρια οικισμών',2500)}return}
+  let F;try{if(!OIK)mtoast('🏘 Φόρτωση ορίων οικισμών (μία φορά)…',8000);F=await oikLoad()}catch(e){mtoast('🏘 '+e.message,5000);return}
+  if(!oiOn||map.getZoom()<12)return;const b=map.getBounds().pad(.2),sw=toEG(b.getSouth(),b.getWest()),ne=toEG(b.getNorth(),b.getEast());let n=0;
+  for(const f of F){const bb=f.b;if(bb[2]<sw[0]||bb[0]>ne[0]||bb[3]<sw[1]||bb[1]>ne[1])continue;if(++n>400)break;
+    const p=L.polygon(oikRings(f).map(r=>r.map(toLL)),{color:'#f97316',weight:2,fill:true,fillOpacity:.04,interactive:true,bubblingMouseEvents:true});
+    p.on('click',e=>{if(kMode)return;L.popup({maxWidth:300}).setLatLng(e.latlng).setContent(OITIP.filter(([k])=>f[k]).map(([k,l])=>`<b>${l}:</b> ${esc(f[k])}`).join('<br>')+(f.u?`<br><a class="fekb" style="margin:6px 0 0" href="${esc(f.u)}" target="_blank" rel="noopener">📄 ΦΕΚ</a>`:'')).openOn(map)});
+    p.addTo(oiLay)}
+  oiMsg=0}
+$('#mOik').onclick=()=>{oiOn=!oiOn;$('#mOik').classList.toggle('on',oiOn);oiMsg=0;if(oiOn){oiLay.addTo(map);drawOik()}else{oiLay.remove();oiLay.clearLayers()}};
+map.on('moveend',()=>{if(oiOn){clearTimeout(oiT);oiT=setTimeout(drawOik,250)}});
 
 /* μέγεθος περιοχής περιεχομένου κάτω από τη μπάρα */
 function layout(){$('#main').style.top=$('header').offsetHeight+'px';map.invalidateSize()}
