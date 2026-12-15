@@ -135,6 +135,10 @@ body.selmode #main{padding-bottom:120px}
 .oikd{border-left:3px solid #fed7aa;margin:2px 0 6px 6px;padding-left:8px}
 .oikfit{display:inline-block;margin-top:6px;font-size:13px;color:#0b4a9c;text-decoration:underline}
 .oik-lbl2{background:#f59e0b!important}
+.oik-pop .leaflet-popup-content{margin:0;width:auto!important}.oik-pop .leaflet-popup-content-wrapper{padding:0;overflow:hidden;border-radius:12px}
+.oik-pop .ot-h{background:#f97316;color:#fff;font-weight:800;font-size:14.5px;padding:7px 12px}
+.oik-pop .ot{border-collapse:collapse;width:100%;font-size:12.5px;margin:2px 0 4px}.oik-pop .ot th{text-align:left;color:#6b7686;font-weight:600;padding:3px 8px 3px 12px;vertical-align:top;white-space:nowrap}
+.oik-pop .ot td{padding:3px 12px 3px 0;font-weight:600;color:#1d2b3c}.oik-pop .ot tr+tr th,.oik-pop .ot tr+tr td{border-top:1px solid #f1f3f6}
 .oik-lbl{background:#f97316;color:#fff;border:0;font-weight:700;font-size:12px;padding:2px 7px}.oik-lbl:before{display:none}
 #kAct{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#kAct #kNew{grid-column:1/-1;padding:12px;font-size:15px}#kAct[hidden]{display:none}#kAct button{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600}#kAct #kNew{background:var(--blue);color:#fff;border-color:var(--blue)}
 #kx{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-top:8px}#kx[hidden]{display:none}
@@ -1221,6 +1225,13 @@ $('#mKlir').onclick=()=>{klOn=!klOn;$('#mKlir').classList.toggle('on',klOn);klMs
 map.on('moveend',()=>{if(klOn){clearTimeout(klT);klT=setTimeout(drawKlir,250)}});
 /* στρώση «Όρια οικισμών»: πάτημα σε οικισμό → όλα τα στοιχεία της απόφασης */
 let oiOn=false,oiT=null,oiMsg=0;const oiLay=L.layerGroup();
+let OI_SEL=null;
+function oiHatch(p,on){const el=p._path;if(!el)return p.setStyle({fillOpacity:on?.22:.04});const svg=el.ownerSVGElement;
+  if(svg&&!svg.querySelector('#oikHatch')){const d=document.createElementNS('http://www.w3.org/2000/svg','defs');
+    d.innerHTML='<pattern id="oikHatch" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(45)"><rect width="9" height="9" fill="#f97316" fill-opacity=".08"/><line x1="0" y1="0" x2="0" y2="9" stroke="#f97316" stroke-width="3" stroke-opacity=".5"/></pattern>';svg.insertBefore(d,svg.firstChild)}
+  if(on){p.setStyle({weight:3.5});el.setAttribute('fill','url(#oikHatch)');el.setAttribute('fill-opacity','1')}else p.setStyle({weight:2,fillColor:'#f97316',fillOpacity:.04})}
+function oiSel(p){if(OI_SEL&&OI_SEL!==p&&oiLay.hasLayer(OI_SEL))oiHatch(OI_SEL,false);OI_SEL=p;oiHatch(p,true)}
+map.on('popupclose',()=>{if(OI_SEL){oiHatch(OI_SEL,false);OI_SEL=null}});
 const OITIP=[['n','Οικισμός'],['dm','Δήμος'],['fek','ΦΕΚ'],['pd','Δημοσίευση ΦΕΚ'],['ae','Είδος απόφασης'],['t','Τίτλος'],['no','Αριθμός απόφασης'],['sd','Υπογραφή']];
 async function drawOik(){if(!oiOn)return;oiLay.clearLayers();
   if(map.getZoom()<12){if(oiMsg!==1){oiMsg=1;mtoast('Μεγέθυνε τον χάρτη για να φανούν τα όρια οικισμών',2500)}return}
@@ -1228,7 +1239,8 @@ async function drawOik(){if(!oiOn)return;oiLay.clearLayers();
   if(!oiOn||map.getZoom()<12)return;const b=map.getBounds().pad(.2),sw=toEG(b.getSouth(),b.getWest()),ne=toEG(b.getNorth(),b.getEast());let n=0;
   for(const f of F){const bb=f.b;if(bb[2]<sw[0]||bb[0]>ne[0]||bb[3]<sw[1]||bb[1]>ne[1])continue;if(++n>400)break;
     const p=L.polygon(oikRings(f).map(r=>r.map(toLL)),{color:'#f97316',weight:2,fill:true,fillOpacity:.04,interactive:true,bubblingMouseEvents:true});
-    p.on('click',e=>{if(kMode)return;L.popup({maxWidth:300}).setLatLng(e.latlng).setContent(OITIP.filter(([k])=>f[k]).map(([k,l])=>`<b>${l}:</b> ${esc(f[k])}`).join('<br>')+(f.u?`<br><a class="fekb" style="margin:6px 0 0" href="${esc(f.u)}" target="_blank" rel="noopener">📄 ΦΕΚ</a>`:'')).openOn(map)});
+    p.on('click',e=>{if(kMode)return;oiSel(p);
+      L.popup({maxWidth:320,minWidth:260,className:'oik-pop'}).setLatLng(e.latlng).setContent(`<div class="ot-h">🏘 ${esc(f.n||'Οικισμός')}</div><table class="ot">${OITIP.filter(([k])=>f[k]&&k!=='n').map(([k,l])=>`<tr><th>${l}</th><td>${esc(f[k])}</td></tr>`).join('')}</table>`+(f.u?`<div style="padding:2px 10px 8px"><a class="fekb" style="margin:0" href="${esc(f.u)}" target="_blank" rel="noopener">📄 ΦΕΚ</a></div>`:'')).openOn(map)});
     p.addTo(oiLay)}
   oiMsg=0}
 $('#mOik').onclick=()=>{oiOn=!oiOn;$('#mOik').classList.toggle('on',oiOn);oiMsg=0;if(oiOn){oiLay.addTo(map);drawOik()}else{oiLay.remove();oiLay.clearLayers()}};
