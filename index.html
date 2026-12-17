@@ -850,15 +850,17 @@ $('#nw').onclick=openNew;
 /* ---- ΚΑΕΚ: εύρεση γεωτεμαχίου (Κτηματολόγιο) και εξαγωγή DXF / TXT / KML · μόνο στην έκδοση Professional ---- */
 const isPro=()=>!!D.pro;
 const AGO='https://services-eu1.arcgis.com/40tFGWzosjaLJpmn/arcgis/rest/services/';
-const PARCEL_SVCS=[['GEOTEMAXIA_LEITOURGOUN_ON_gdb','Λειτουργούν Κτηματολόγιο'],['GEOTEMAXIA_ANARTHSH_ON_gdb','Ανάρτηση'],
+const PARCEL_SVCS=[['LEITOURGOUN_EGSA_gdb','Λειτουργούν Κτηματολόγιο'],['GEOTEMAXIA_ANARTHSH_ON_gdb','Ανάρτηση'],
   ['GEOTEMAXIA_PROANARTHSH_ON_gdb','Προανάρτηση'],['GEOTEMAXIA_PROKATARKTIKA_ON_gdb','Προκαταρκτικά']];
 const TRIG_URL='https://services3.arcgis.com/XHzOnTCjjYWQyVf4/arcgis/rest/services/'+encodeURIComponent('ΤΡΙΓΩΝΟΜΕΤΡΙΚΑ_ΕΛΛΑΔΑΣ')+'/FeatureServer/0/query';
 const f2=v=>Number(v).toFixed(2);
 async function agoQ(url,params){const r=await fetchT(url,{method:'POST',body:new URLSearchParams(Object.assign({f:'json'},params))},20000);
   if(!r.ok)throw new Error('Η υπηρεσία δεν απαντά ('+r.status+')');const j=await r.json();if(j.error)throw new Error(j.error.message||'Σφάλμα υπηρεσίας');return j.features||[]}
-async function findParcel(params){for(const[svc,label]of PARCEL_SVCS){
-  const fs=await agoQ(AGO+svc+'/FeatureServer/0/query',Object.assign({outFields:'*',outSR:2100,returnGeometry:'true'},params));
-  if(fs.length&&fs[0].geometry&&fs[0].geometry.rings)return{f:fs[0],label}}return null}
+/* μια υπηρεσία που αποτυγχάνει (κλειδώθηκε / άλλαξε όνομα) παραλείπεται· σφάλμα μόνο αν αποτύχουν όλες */
+async function findParcel(params){let last=null,ok=false;for(const[svc,label]of PARCEL_SVCS){let fs;
+  try{fs=await agoQ(AGO+svc+'/FeatureServer/0/query',Object.assign({outFields:'*',outSR:2100,returnGeometry:'true'},params))}catch(e){last=e;continue}
+  ok=true;if(fs.length&&fs[0].geometry&&fs[0].geometry.rings)return{f:fs[0],label}}
+  if(!ok&&last)throw last;return null}
 const sArea=r=>{let a=0;for(let i=0;i<r.length;i++){const p=r[i],q=r[(i+1)%r.length];a+=p[0]*q[1]-q[0]*p[1]}return a/2};
 const ringLen=r=>{let s=0;for(let i=0;i<r.length;i++){const p=r[i],q=r[(i+1)%r.length];s+=Math.hypot(q[0]-p[0],q[1]-p[1])}return s};
 /* χωρίς το διπλό τελευταίο σημείο· αρχή από τη ΒΔ κορυφή, δεξιόστροφα (όπως δίνει το Κτηματολόγιο) */
