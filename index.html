@@ -21,6 +21,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{position:fixed;top:0;left:0;right:0;z-index:1000;background:var(--acc);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}
 .hrow{display:flex;align-items:center;gap:10px}
+.hlog{display:flex;gap:8px;align-items:flex-start;font-size:14px;padding:5px 0;border-bottom:1px solid #eef1f5}.hlog:last-child{border-bottom:0}.hlog .hd{color:var(--mute);white-space:nowrap;min-width:84px;font-variant-numeric:tabular-nums}.hlog .ht{flex:1}
 .hrow img{width:30px;height:30px;border-radius:8px}
 .hrow b{flex:1;font-size:17px}
 .hrow small{opacity:.7;font-size:12px}
@@ -250,9 +251,11 @@ async function dbxData(force){if(!force&&Date.now()-dbxLast<90000&&SRC==='dbx')r
   if(!r.ok){let t='';try{t=(await r.text()).slice(0,240)}catch(e){}throw new Error('Dropbox '+r.status+(t?' · '+t:''))}
   dbxLast=Date.now();return r.json()}
 // αλλαγές που μόνο οι νέες εκδόσεις καταλαβαίνουν: ξεχωριστός φάκελος στο Dropbox (οι παλιές δεν τις βλέπουν/σβήνουν)
-const OPCAP={time:'time',timer:'time',client:'client'},OPDIR={time:'v2/',timer:'v2/',client:'v3/'};
+const OPCAP={time:'time',timer:'time',client:'client',log:'log',ref:'ref'},OPDIR={time:'v2/',timer:'v2/',client:'v3/',log:'v4/',ref:'v4/'};
+/* «σύσταση» στέλνεται ως χωριστό edit μόνο με τα πεδία της: σε υπολογιστή/φάκελο που την καταλαβαίνει (οι παλιοί θα την πετούσαν) */
+const opKey=c=>c.op==='edit'&&c.fields&&('ref_kind' in c.fields||'ref_name' in c.fields)?'ref':c.op;
 async function dbxSend(c){const r=await dbxCall('https://content.dropboxapi.com/2/files/upload',
-    {path:DBX.dir+'/kinito/'+(OPDIR[c.op]||'')+c.id+'.json',mode:'add',autorename:false,mute:true},new Blob([JSON.stringify(c)]),30000);
+    {path:DBX.dir+'/kinito/'+(OPDIR[opKey(c)]||'')+c.id+'.json',mode:'add',autorename:false,mute:true},new Blob([JSON.stringify(c)]),30000);
   return r.ok||r.status===409}       // 409: υπάρχει ήδη (στάλθηκε πριν) → εντάξει
 /* αλλαγές που πήγαν στο Dropbox και περιμένουν να τις περάσει ένας υπολογιστής */
 const SENT=()=>{try{return JSON.parse(localStorage.getItem('tmm_sent')||'[]')}catch(e){return[]}};
@@ -484,6 +487,7 @@ function openJob(id){const j=D.jobs.find(x=>x.id===id);if(!j)return;const c=card
     ${j._pend?`<div class="box" style="background:#fff8e1;color:#7a4b00;font-size:13.5px;padding:9px 14px">⏳ ${j._pend} ${j._pend===1?'αλλαγή περιμένει':'αλλαγές περιμένουν'} να ανοίξει ένας υπολογιστής σου· θα σταλούν μόνες τους.</div>`:''}
     <div class="box">${row('Πελάτης',esc(j.client))}${row('Τηλέφωνο',esc(phone))}${row('ΑΦΜ',esc(c.afm))}${row('Ημερομηνία',esc(dmy(j.date)))}
       ${row('Είδος',esc(j.type))}${row('Κατάσταση',esc(j.status))}${j.visit?row('Εργασία πεδίου','📅 '+esc(vText(j.visit))):''}${dInfo(j)?row('Προθεσμία','⏰ '+esc(dmy(j.deadline))+' · '+esc(dText(dInfo(j).d))+(j.deadline_note?' · '+esc(j.deadline_note):'')):''}${row('Διεύθυνση',esc(j.address||c.address))}</div>
+    ${j.ref_name||j.ref_kind?`<div class="box">${row('🤝 Σύσταση από',esc([j.ref_name,j.ref_kind&&'('+j.ref_kind+')'].filter(Boolean).join(' ')))}</div>`:''}
     <div class="sec">Ακίνητο</div>
     <div class="box">${row('ΚΑΕΚ',esc(j.main_kaek))}${row('Τοπική κοινότητα',esc(j.ota))}${row('Δήμος',esc(j.dimos))}${row('Νομός',esc(j.nomos))}${row('Κληροτεμάχιο',Array.isArray(j.klir)&&!j.klir.length?'<span style="font-weight:400;color:#6b7280">Δεν βρέθηκε</span>':(j.klir||[]).map((o,i)=>(i?'<span style="font-weight:400;color:#6b7280">Επίσης: ':'')+esc('Τεμ. '+(o.a||'?')+(o.c?' (κοινόχρηστο)':'')+(o.d?' · '+o.d:'')+(!i&&o.y?' · '+o.y:'')+(!i&&o.e?' · '+o.e+' m²':'')+(o.pct!=null?' · '+(+o.pct).toFixed(1)+'%':''))+(i?'</span>':'')).join('<br>'))}
       ${isPt(j)?row('Θέση','σημείο'):row('Εμβαδόν',fmt(j.area,2)+' m²')+row('Περίμετρος',j.perimeter?fmt(j.perimeter,2)+' m':'')}
@@ -495,8 +499,10 @@ function openJob(id){const j=D.jobs.find(x=>x.id===id);if(!j)return;const c=card
       ${pays.map(p=>row(dmy(p.date)||'πληρωμή',fmt(+p.amount,2)+' €'+(p.note?` <small style="color:var(--mute)">${esc(p.note)}</small>`:''))).join('')}</div>`:''}
     ${(j.times||[]).length?(()=>{const S=tSum(j),run=j.times.find(x=>x.s);return `<div class="sec">Χρόνος εργασίας</div><div class="box">${row('Σύνολο',fmt(S.h,1)+' ώρες · '+S.days+(S.days===1?' ημέρα':' ημέρες')+(S.km?' · '+fmt(S.km,0)+' km':''))}${S.cost?row('Κόστος',fmt(S.cost,0)+' €'):''}${S.cost&&+j.fee?row('Καθαρό',`<span style="color:${+j.fee-S.cost<0?'var(--red)':'#15803d'};font-weight:600">${fmt(+j.fee-S.cost,0)} €</span>`):''}${run?row('Χρονόμετρο','<span style="color:var(--red)">● τρέχει από '+esc(hhmm(run.s))+'</span>'):''}</div>`})():''}
     ${j.descr||j.notes?`<div class="sec">Σημειώσεις</div><div class="box"><div class="note">${esc([j.descr,j.notes].filter(Boolean).join('\n\n'))}</div></div>`:''}
+    ${histSec(j)}
     ${j.folder?`<div class="sec">Φάκελος στον υπολογιστή</div><div class="box"><div class="note" style="font-size:13px;color:var(--mute)">${esc(j.folder)}</div></div>`:''}`);
   document.querySelectorAll('#db [data-e]').forEach(b=>b.onclick=()=>editJob(j,b.dataset.e));
+  document.querySelectorAll('#db [data-hk]').forEach(b=>b.onclick=()=>histAdd(j,b.dataset.hk));
   $('#db').onclick=e=>{const x=e.target.closest('.hist [data-j]');if(x){e.stopPropagation();history.back();setTimeout(()=>openJob(+x.dataset.j),80)}};
   if($('#gpsGo'))$('#gpsGo').onclick=()=>{GPSJ=j;gpsStart();gpsJob()};
   if(GPSJ&&GPSJ.id===j.id&&GPS)setTimeout(gpsJob,300);
@@ -550,6 +556,9 @@ function applyOne(j,c){
   else if(c.op==='pay')j.payments=(j.payments||[]).concat([{date:c.date,amount:+c.amount,note:('📱 '+(c.note||'')).trim()}]);
   else if(c.op==='edit')for(const k in (c.fields||{}))j[k]=k==='fee'?(c.fields[k]===''||c.fields[k]==null?null:+c.fields[k]):c.fields[k];
   else if(c.op==='time')j.times=(j.times||[]).concat([Object.assign({id:c.id,m:1},c.entry)]);
+  else if(c.op==='log'){D.hist=D.hist||{};const k=String(j.id),L=(D.hist[k]||[]).filter(e=>e._id!==c.id);
+    const d=new Date(c.at),p=n=>String(n).padStart(2,'0');const at=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00`;
+    L.unshift({_id:c.id,at,icon:HK[c.kind][0],text:HK[c.kind][1]+(c.text?': '+c.text:''),src:'📱 Κινητό · ⏳'});D.hist[k]=L}
   else if(c.op==='timer'){const t=(j.times||[]).slice();if(c.act==='start'){if(!t.some(x=>x.s))t.push({id:c.id,d:new Date(c.at-new Date(c.at).getTimezoneOffset()*6e4).toISOString().slice(0,10),s:c.at,k:c.k||'Πεδίο',b:c.b||'',m:1})}
     else{const x=t.find(x=>x.s);if(x){x.h=Math.round(Math.max(.05,Math.min(24,(c.at-x.s)/36e5))*100)/100;delete x.s}}j.times=t}
   j._pend=(j._pend||0)+1}
@@ -571,7 +580,7 @@ function flushQ(){if(flushing)return flushing;const q=Q();if(!q.length)return Pr
     const hosts=(HOSTED?[]:['']).concat(JSON.parse(localStorage.getItem('tmm_hosts')||'[]').filter(h=>h&&h!==location.origin));
     for(const h of hosts){let r;
       // σε άλλον υπολογιστή (ίσως παλιά έκδοση) δεν στέλνουμε χρόνο εργασίας: πάει στον δικό μας ή στο Dropbox
-      const caps=(D.meta&&D.meta.caps)||[],qq=q.filter(c=>!OPCAP[c.op]||(h===HOST&&caps.includes(OPCAP[c.op])));if(!qq.length)continue;   /* caps = του υπολογιστή που έδωσε τα στοιχεία */
+      const caps=(D.meta&&D.meta.caps)||[],qq=q.filter(c=>!OPCAP[opKey(c)]||(h===HOST&&caps.includes(OPCAP[opKey(c)])));if(!qq.length)continue;   /* caps = του υπολογιστή που έδωσε τα στοιχεία */
      const body=JSON.stringify({changes:qq});
       try{r=await fetchT(h+'/api/changes',{method:'POST',body,mode:h?'cors':'same-origin',headers:{'Content-Type':'application/json','X-TM-Key':key}},30000)}
       catch(e){if(e.name==='AbortError')break;continue}   // άργησε: ίσως εφαρμόστηκε· ξανά αργότερα στον ίδιο, όχι διπλά σε άλλον
@@ -649,7 +658,26 @@ const sameK=(k,ex)=>{k=kN(k);return k?D.jobs.filter(x=>kN(x.main_kaek)===k&&x.id
 function kaekHist(j){const l=sameK(j.main_kaek,j.id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));if(!l.length)return'';
   return `<div class="sec">🏠 Ιστορικό ακινήτου · ${l.length} ${l.length===1?'ακόμη εγγραφή':'ακόμη εγγραφές'} με τον ίδιο ΚΑΕΚ</div><div class="hist">${l.map(jobCard).join('')}</div>`}
 const numIn=v=>{v=String(v==null?'':v).trim().replace(/\s/g,'').replace(',','.');return v===''?'':(isNaN(+v)?null:Math.round(+v*100)/100)};
-const EF=['title','client','phone','email','address','date','type','status','fee','main_kaek','deadline','deadline_note','descr','notes'];
+const EF=['title','client','phone','email','address','date','type','status','fee','main_kaek','deadline','deadline_note','descr','notes','ref_kind','ref_name'];
+const REF_KINDS=['Συμβολαιογράφος','Δικηγόρος','Μεσίτης','Πελάτης','Συνάδελφος','Internet','Άλλο'];
+/* 🕑 Ιστορικό: τα πιο πρόσφατα (τα δίνει ο υπολογιστής) + 📞 / 🤝 / 📝 από το πεδίο */
+const HK={call:['📞','Κλήση'],meet:['🤝','Συνάντηση'],note:['📝','Σημείωση']};
+const canLog=()=>(D.meta&&D.meta.caps||[]).includes('log');
+function histSec(j){if(j._tmp)return '';const L=(D.hist||{})[String(j.id)]||[];
+  const dd=s=>{s=String(s||'');return s.slice(8,10)+'/'+s.slice(5,7)+(s.slice(11,16)&&s.slice(11,16)!=='00:00'?' '+s.slice(11,16):'')};
+  return `<div class="sec">🕑 Ιστορικό</div><div class="box">
+    ${canLog()?`<div class="acts" style="margin:2px 0 8px">${Object.entries(HK).map(([k,v])=>`<button data-hk="${k}">${v[0]} ${v[1]}</button>`).join('')}</div>`:''}
+    ${L.length?L.map(e=>`<div class="hlog"><span class="hd">${esc(dd(e.at))}</span><span>${esc(e.icon||'•')}</span><span class="ht">${esc(e.text)}${e.src?` <small style="color:var(--mute)">· ${esc(e.src)}</small>`:''}</span></div>`).join('')
+      :'<div style="color:var(--mute);font-size:13.5px">Δεν υπάρχει ακόμη ιστορικό.</div>'}
+    ${L.length>=8?'<div style="color:var(--mute);font-size:12.5px;margin-top:4px">Όλο το ιστορικό: στον υπολογιστή.</div>':''}</div>`}
+function histAdd(j,kind){const s=$('#eds');
+  s.innerHTML=`<h3>${HK[kind][0]} ${HK[kind][1]}</h3><label>${kind==='note'?'Σημείωση':'Τι ειπώθηκε (προαιρετικά)'}</label>
+    <textarea id="hkT" style="min-height:80px" placeholder="${kind==='call'?'π.χ. θα φέρει το συμβόλαιο Δευτέρα':kind==='meet'?'π.χ. στο οικόπεδο με τον ιδιοκτήτη':''}"></textarea>
+    <div class="bt"><button class="no">Άκυρο</button><button class="ok" id="hkOk">Καταχώριση</button></div>`;
+  s.querySelector('.no').onclick=closeEd;
+  $('#hkOk').onclick=()=>{const t=$('#hkT').value.trim();if(kind==='note'&&!t){mtoast('Γράψτε τη σημείωση',2500);return $('#hkT').focus()}
+    addChange(j,{op:'log',kind,text:t})};
+  $('#ed').classList.add('on');setTimeout(()=>$('#hkT').focus(),60)}
 function editAll(j){const s=$('#eds');const pro=isPro();let fromK=false;
   const v=k=>esc(j[k]==null?'':j[k]);
   const opts=(arr,cur)=>(cur?'':'<option value="" selected>—</option>')+arr.concat(cur&&!arr.includes(cur)?[cur]:[]).map(t=>`<option${t===cur?' selected':''}>${esc(t)}</option>`).join('');
@@ -663,6 +691,8 @@ function editAll(j){const s=$('#eds');const pro=isPro();let fromK=false;
     <label>Είδος</label><select id="xf_type">${opts(D.meta.types||[],j.type||'')}</select>
     <label>Κατάσταση</label><select id="xf_status">${opts(D.meta.statuses||[],j.status||'')}</select>
     <label>Αμοιβή (€)</label><input id="xf_fee" inputmode="decimal" value="${j.fee==null?'':esc(j.fee)}">
+    ${(D.meta&&D.meta.caps||[]).includes('ref')?'':'<!--'}<label>🤝 Σύσταση από</label><div style="display:flex;gap:6px"><select id="xf_ref_kind" style="width:44%">${opts(REF_KINDS,j.ref_kind||'')}</select><input id="xf_ref_name" value="${v('ref_name')}" list="xfRef" autocomplete="off" placeholder="όνομα" style="flex:1"></div>
+    <datalist id="xfRef">${[...new Set(D.jobs.map(x=>x.ref_name).concat(D.jobs.map(x=>x.client)).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${(D.meta&&D.meta.caps||[]).includes('ref')?'':'-->'}
     <label>ΚΑΕΚ</label><div style="display:flex;gap:6px"><input id="xf_main_kaek" value="${v('main_kaek')}" inputmode="numeric" style="flex:1;font-family:monospace"><button type="button" id="xfK" class="ib" style="background:#eef5ff;color:#0b4a9c;margin-bottom:9px;white-space:nowrap">▦ Όριο</button></div>
     <div id="xfKm" style="font-size:12.5px;color:var(--mute);margin:-4px 0 9px">Πάτα «▦ Όριο» για να μπει και το όριο του ΚΑΕΚ από το Κτηματολόγιο.</div>
     ${pro?`<label>⏰ Προθεσμία</label><input id="xf_deadline" type="date" value="${v('deadline')}"><input id="xf_deadline_note" placeholder="για τι; π.χ. κατάθεση στο Κτηματολόγιο" value="${v('deadline_note')}">`:''}
@@ -685,8 +715,12 @@ function editAll(j){const s=$('#eds');const pro=isPro();let fromK=false;
       fields[k]=nv;base[k]=j[k]==null?'':j[k]}
     if(!Object.keys(fields).length&&!fromK){closeEd();return mtoast('Καμία αλλαγή',2000)}
     if(fields.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)){mtoast('Το email δεν φαίνεται σωστό',3000);return $('#xf_email').focus()}
+    const rf={},rb={};for(const k of ['ref_kind','ref_name'])if(k in fields){rf[k]=fields[k];rb[k]=base[k];delete fields[k];delete base[k]}
+    const hasRef=Object.keys(rf).length;
+    if(hasRef){rf.ref_kind=$('#xf_ref_kind').value;rf.ref_name=$('#xf_ref_name').value.trim();rb.ref_kind=j.ref_kind||'';rb.ref_name=j.ref_name||''}
     const c={op:'edit',fields,base};if(fromK){c.fromkaek=true;c.main_kaek=kN($('#xf_main_kaek').value)}
-    addChange(j,c)};
+    if(Object.keys(fields).length||fromK){if(hasRef){c.id=uid();c.job=j.id;c.at=Date.now();saveQ(Q().concat([c]));applyOne(D.jobs.find(x=>x.id===j.id)||j,c)}else return addChange(j,c)}
+    if(hasRef)addChange(j,{op:'edit',fields:rf,base:rb,at:Date.now()+1})};
   $('#ed').classList.add('on')}
 
 /* ---- ✉ Έτοιμα email στον πελάτη (ίδια κείμενα με τον υπολογιστή) · ανοίγουν ως πρόχειρο στο Mail / Gmail ---- */

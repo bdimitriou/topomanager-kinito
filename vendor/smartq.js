@@ -42,9 +42,12 @@
       if (w.length >= 4) { const s = stem(w); if (!places.has(s)) places.set(s, j[f]) }
     })));
     const years = [], typeSets = [], statusSet = new Set(), placeStems = [], placeNames = [], rest = [];
-    let debt = false, paid = false, relYear = false;
+    let debt = false, paid = false, relYear = false, refMode = false;
+    const refWords = [];
     for (const tok of q.split(/[\s,;]+/).filter(Boolean)) {
       const st = stem(tok);
+      // «σύσταση Παπαδόπουλος»: οι λέξεις μετά είναι το όνομα (ή το είδος) της σύστασης
+      if (/^(συστασ|συστη)/.test(tok)) { refMode = true; continue }
       if (/^(19[5-9]\d|20\d\d)$/.test(tok) && +tok <= now + 1 && !isPerson(tok)) { years.push(tok); continue }
       if (/^(φετος|εφετος|φετιν(α|ες|ο|ος|η|οι|ων))$/.test(tok)) { years.push(String(now)); relYear = true; continue }
       if (/^(περσι|περυσι|περσιν(α|ες|ο|ος|η|οι|ων))$/.test(tok)) { years.push(String(now - 1)); relYear = true; continue }
@@ -59,6 +62,7 @@
       // περιοχή: η λέξη πρέπει να είναι αρχή του ονόματος (όχι το αντίθετο) και να μην είναι όνομα πελάτη
       const pm = st.length >= 4 && !isPerson(tok) ? [...places.keys()].filter(p => p.startsWith(st) || st === p) : [];
       if (pm.length) { placeStems.push(pm); placeNames.push(places.get(pm[0])); continue }
+      if (refMode) { refWords.push(tok); continue }
       rest.push(tok);
     }
     // πολλές λέξεις είδους («διορθώσεις κτηματολογίου»): το είδος που ταιριάζει σε όλες· αλλιώς όλα όσα βρέθηκαν
@@ -74,10 +78,11 @@
     if (statusSet.size) lab.push('Κατάσταση: ' + [...statusSet].join(' ή '));
     if (debt) lab.push('χρωστούν');
     if (paid) lab.push('εξοφλημένες');
+    if (refMode) lab.push('Σύσταση' + (refWords.length ? ': ' + refWords.join(' ') : ''));
     if (rest.length) lab.push('κείμενο: «' + rest.join(' ') + '»');
     // «έξυπνη» μόνο αν αναγνωρίστηκαν 2+ πράγματα, ή ένα «καθαρό» φίλτρο (είδος, κατάσταση, οφειλή)
     const nRec = (typeSet.size ? 1 : 0) + placeNames.length + (years.length ? 1 : 0) + (statusSet.size ? 1 : 0) + (debt ? 1 : 0) + (paid ? 1 : 0);
-    const smart = nRec >= 2 || typeSet.size > 0 || statusSet.size > 0 || debt || paid || placeNames.length > 0 || relYear;
+    const smart = nRec >= 2 || typeSet.size > 0 || statusSet.size > 0 || debt || paid || placeNames.length > 0 || relYear || refMode;
     const restSt = rest.map(w => ({ w, s: stem(w) }));
     const jPlace = j => ['ota', 'dimos', 'nomos'].flatMap(f => words(j[f]).map(stem));
     out.smart = smart;
@@ -88,6 +93,8 @@
       if (statusSet.size && !statusSet.has(j.status)) return false;
       if (debt && !(ctx.balOf ? ctx.balOf(j) > 0 : false)) return false;
       if (paid && j.status !== 'Εξοφλήθηκε') return false;
+      if (refMode) { const r = norm((j.ref_name || '') + ' ' + (j.ref_kind || ''));
+        if (!r.trim() || !refWords.every(w => r.includes(w) || (stem(w).length >= 4 && r.includes(stem(w))))) return false }
       if (placeStems.length) { const ps = jPlace(j); if (!placeStems.every(m => m.some(p => ps.some(x => near(x, p))))) return false }
       const s = j._s || '';
       return restSt.every(o => s.includes(o.w) || (o.s.length >= 4 && s.includes(o.s)));
