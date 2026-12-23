@@ -1,10 +1,11 @@
 /* TopoManager στο κινητό — service worker.
    Κρατά μέσα στο κινητό τη σελίδα, τα δεδομένα και τα κομμάτια χάρτη που έχεις δει,
    ώστε να ανοίγει και όταν ο υπολογιστής του γραφείου είναι κλειστός ή δεν έχεις σήμα. */
-const SHELL = 'tm-shell-v29', DATA = 'tm-data', TILES = 'tm-tiles';
+const SHELL = 'tm-shell-v31', DATA = 'tm-data', TILES = 'tm-tiles';
 // BASE: «/» όταν τη σελίδα τη δίνει ο υπολογιστής, «/manager/» όταν είναι στο site (topomap.gr/manager/)
 const BASE = new URL(self.registration.scope).pathname;
-const SHELL_FILES = ['', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/proj4.js', 'vendor/smartq.js', 'logo.png',
+const SHELL_FILES = ['', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/proj4.js', 'vendor/smartq.js',
+  'vendor/polygon-clipping.min.js', 'vendor/check_full.js', 'vendor/check_phone.js', 'logo.png',
   'manifest.webmanifest', 'm-192.png', 'm-512.png', 'm-apple.png'].map(f => BASE + f);
 const MAX_TILES = 3000;
 
@@ -81,6 +82,14 @@ self.addEventListener('fetch', e => {
         return (await (await caches.open(SHELL)).match(BASE)) || new Response('Χωρίς σύνδεση', {status: 503});
       }
     })());
+    return;
+  }
+  // ο κώδικας του «Πλήρους ελέγχου»: πρώτα από το δίκτυο (μετά από ενημέρωση να μην τρέχει μία φορά ο παλιός), αλλιώς από το κινητό
+  if (/\/vendor\/check_(full|phone)\.js$/.test(url.pathname)) {
+    e.respondWith(caches.open(SHELL).then(async c => {
+      try { const r = await fetchT(req, 4000); if (r.ok) { c.put(url.pathname, r.clone()); return r } } catch (err) {}
+      return (await c.match(url.pathname)) || new Response('', {status: 504});
+    }));
     return;
   }
   // τα υπόλοιπα αρχεία της σελίδας: από το κινητό, και ανανέωση στο παρασκήνιο
